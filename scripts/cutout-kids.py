@@ -25,8 +25,7 @@ HEIGHT = 480
 KIDS = {
     "kid-1": {"box": (0.15, 0.19, 0.76, 0.52)},
     "kid-2": {"box": (0.15, 0.04, 0.79, 0.76)},
-    # "erase": bright water between the railings that the matting keeps beside his neck
-    "kid-3": {"box": (0.32, 0.27, 0.96, 0.56), "flip": True, "erase": [(0.30, 0.405, 0.566, 0.443)]},
+    "kid-3": {"box": (0.08, 0.17, 0.93, 0.60)},
     "kid-4": {"box": (0.30, 0.18, 0.99, 0.75)},
     "kid-5": {"box": (0.07, 0.05, 0.84, 0.56)},
 }
