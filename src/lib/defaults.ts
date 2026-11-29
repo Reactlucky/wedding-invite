@@ -65,6 +65,11 @@ export const DEFAULT_INVITATION: InvitationData = {
     { src: "/kids/kid-4.png", coach: "B1", window: 0 },
     { src: "/kids/kid-2.png", coach: "B1", window: 1 },
     { src: "/kids/kid-5.png", coach: "S4", window: 1, sign: "HELP!" },
+    { src: "/kids/kid-6.png", coach: "B1", window: 2 },
+    { src: "/kids/kid-7.png", coach: "S3", window: 0 },
+    { src: "/kids/kid-10.png", coach: "S3", window: 2 },
+    { src: "/kids/kid-9.png", coach: "S2", window: 0 },
+    { src: "/kids/kid-8.png", coach: "S2", window: 2 },
   ],
   music: { src: null, volume: 0.7 },
   sounds: {
