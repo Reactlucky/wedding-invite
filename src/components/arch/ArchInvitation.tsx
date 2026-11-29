@@ -15,7 +15,7 @@ import { Lightbox } from "../shared/Gallery";
 import type { InvitationProps } from "../shared/InvitationExperience";
 import { RsvpStepper } from "../v2/shared/RsvpStepper";
 import { FlipDigit, HashtagCopy, useCountdown } from "../v2/shared/primitives";
-import { ArchShape, DateRow, HANDS, HeartRule, LANTERNS, archArt } from "./art";
+import { ArchShape, DateRow, HeartRule, LANTERNS, archArt } from "./art";
 import { ArchHero } from "./ArchHero";
 import { ScrollCue } from "./ArchOpening";
 import { ScratchHeart } from "./ScratchHeart";
@@ -384,34 +384,19 @@ export function ArchInvitation({ data }: InvitationProps) {
             </div>
           ))}
         </div>
-        <figure className="relative -mx-6 mt-6">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={HANDS.src}
-            alt=""
-            loading="lazy"
-            className="block w-full opacity-45 mix-blend-multiply"
-            style={{
-              aspectRatio: HANDS.ratio,
-              maskImage:
-                "linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, transparent, #000 18%, #000 70%, transparent)",
-              maskComposite: "intersect",
-            }}
-          />
-          <figcaption className="relative -mt-[15%] px-6 text-center">
-            <span
-              className="font-arch-script block text-[clamp(32px,8.5vw,44px)] leading-tight"
-              style={{ color: "var(--c-secondary)" }}
-            >
-              {t("handsLine")}
-            </span>
-            {data.message && (
-              <span className="mx-auto mt-4 block max-w-[34ch] text-[19px] italic leading-relaxed opacity-85">
-                {data.message}
-              </span>
-            )}
-          </figcaption>
-        </figure>
+        <div className="mt-10 text-center">
+          <p
+            className="font-arch-script text-[clamp(32px,8.5vw,44px)] leading-tight"
+            style={{ color: "var(--c-secondary)" }}
+          >
+            {t("handsLine")}
+          </p>
+          {data.message && (
+            <p className="mx-auto mt-4 max-w-[34ch] text-[19px] italic leading-relaxed opacity-85">
+              {data.message}
+            </p>
+          )}
+        </div>
       </Section>
 
       <Countdown data={data} />

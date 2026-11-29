@@ -39,8 +39,6 @@ export const ARCH_ART: Record<ArchVariant, ArtSet> = {
 
 export const LANTERNS = { src: "/arch/lanterns.webp", ratio: 410 / 908 };
 /** Sepia pencil sketch on white; shown with mix-blend-multiply so it only works on light sections. */
-export const HANDS = { src: "/arch/hands-sketch.webp", ratio: 1152 / 864 };
-
 /** Screens wide enough to show the side scenery around the card (matches `.arch-wide` in globals.css). */
 export const ARCH_WIDE = "(min-aspect-ratio: 4/5)";
 

@@ -24,8 +24,9 @@ export function ArchOpening({ data, exportMode, started, onComplete }: OpeningPr
     onComplete,
     deps: [data.bride, data.groom, data.nameOrder, data.date, data.theme.arch.variant],
     build: (tl) => {
-      gsap.set(".a-drapes", { zIndex: 20 });
-      gsap.set([".drape-l", ".drape-r"], { xPercent: 0, scaleX: 1 });
+      gsap.set(".a-drapes", { zIndex: 30 });
+      // GSAP reads the CSS translateX(±102%) resting pose as a pixel x, so clear it too or the drapes start off-screen
+      gsap.set([".drape-l", ".drape-r"], { x: 0, xPercent: 0, scaleX: 1 });
       gsap.set(".a-card", { opacity: 0, y: 40 });
       gsap.set(".a-frame", { clipPath: "inset(100% 0% 0% 0%)" });
       gsap.set(".a-bars", { opacity: 0, y: -24 });

@@ -21,12 +21,13 @@ const W = 540;
 const H = 960;
 const FPS = Number(process.env.FPS ?? 60);
 const CROSSFADE = 0.8; // softens the cut from the opening into the invitation page
+const GATE_FADE = 0.4;
 const MUSIC_VOLUME = 0.7;
 const PRESETS = {
   // TRAIN2_CUES.hero: the music comes in with the invitation
   train2: { music: "public/wedding-music.mp3", musicAt: 23.2, out: "wedding-express-portrait.mp4" },
   // The flute plays from the first frame, unbroken across the cut into the invitation
-  arch: { music: "public/arch/ranjha-flute.mp3", musicAt: 0, out: "nikah-arch-portrait.mp4" },
+  arch: { music: "public/arch/ranjha-flute.mp3", musicAt: 0, gate: true, out: "nikah-arch-portrait.mp4" },
 };
 const TEMPLATE = process.env.TEMPLATE ?? "arch";
 const preset = PRESETS[TEMPLATE];
@@ -139,6 +140,79 @@ function installClock() {
   };
 }
 
+function encoder(file) {
+  let stdin;
+  const done = run(
+    FFMPEG,
+    ["-y", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "pipe:0", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(FPS), file],
+    (s) => (stdin = s),
+  );
+  return {
+    async write(frame) {
+      if (!stdin.write(frame)) await new Promise((r) => stdin.once("drain", r));
+    },
+    end() {
+      stdin.end();
+      return done;
+    },
+  };
+}
+
+/** The "You're invited" card: it rises in, waits, takes a tap and fades off the closed drapes the opening starts on. */
+async function renderGate(file) {
+  const browser = await puppeteer.launch({
+    executablePath: chromePath(),
+    headless: true,
+    args: ["--no-sandbox", "--hide-scrollbars", "--mute-audio", "--ignore-gpu-blocklist", `--window-size=${W},${H}`],
+  });
+  try {
+    const page = await browser.newPage();
+    await page.setViewport({ width: W, height: H, deviceScaleFactor: 2 });
+    await page.evaluateOnNewDocument(installClock);
+    await page.goto(`${ORIGIN}/`, { waitUntil: "networkidle0", timeout: 120_000 });
+    await page.waitForSelector('[role="dialog"] button');
+    await page.evaluate(() => document.fonts.ready);
+    await sleep(1800);
+    await page.evaluate(() => window.__clock.freeze());
+
+    const RISE = 1.2;
+    const TAP = 4.4;
+    const FADE = 0.8;
+    const total = Math.round((TAP + 0.25 + FADE) * FPS);
+    log(`gate: ${(total / FPS).toFixed(1)}s, ${total} frames`);
+    const out = encoder(file);
+    for (let i = 0; i < total; i++) {
+      await page.evaluate(
+        (ms, t, RISE, TAP, FADE) => {
+          window.__clock.advance(ms);
+          const card = document.querySelector(".g-card");
+          const overlay = card.parentElement;
+          const btn = card.querySelector("button");
+          const k = Math.min(1, t / RISE);
+          const rise = 1 - Math.pow(1 - k, 3);
+          card.style.opacity = String(rise);
+          card.style.transform = `translateY(${(1 - rise) * 24}px)`;
+          const press = t > TAP && t < TAP + 0.25 ? Math.sin(((t - TAP) / 0.25) * Math.PI) : 0;
+          btn.style.transform = `scale(${1 - 0.04 * press})`;
+          btn.style.filter = `brightness(${1 + 0.15 * press})`;
+          const f = Math.min(1, Math.max(0, (t - TAP - 0.25) / FADE));
+          overlay.style.opacity = String(1 - f * f * (3 - 2 * f));
+          return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        },
+        1000 / FPS,
+        i / FPS,
+        RISE,
+        TAP,
+        FADE,
+      );
+      await out.write(await page.screenshot({ type: "jpeg", quality: 92, optimizeForSpeed: true }));
+    }
+    await out.end();
+  } finally {
+    await browser.close().catch(() => {});
+  }
+}
+
 async function renderScroll(file) {
   const browser = await puppeteer.launch({
     executablePath: chromePath(),
@@ -217,12 +291,7 @@ async function renderScroll(file) {
     const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 
     await page.evaluate(() => window.__clock.freeze());
-    let stdin;
-    const encoding = run(
-      FFMPEG,
-      ["-y", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "pipe:0", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(FPS), file],
-      (s) => (stdin = s),
-    );
+    const out = encoder(file);
     for (let i = 0; i < total; i++) {
       const time = i / FPS;
       const shot = shots.find((s) => time < s.to) ?? shots[shots.length - 1];
@@ -259,12 +328,10 @@ async function renderScroll(file) {
         xx,
         sk,
       );
-      const frame = await page.screenshot({ type: "jpeg", quality: 92, optimizeForSpeed: true });
-      if (!stdin.write(frame)) await new Promise((r) => stdin.once("drain", r));
+      await out.write(await page.screenshot({ type: "jpeg", quality: 92, optimizeForSpeed: true }));
       if (i % (FPS * 5) === 0) log(`invitation ${Math.round((i / total) * 100)}%`);
     }
-    stdin.end();
-    await encoding;
+    await out.end();
   } finally {
     await browser.close().catch(() => {});
   }
@@ -273,26 +340,39 @@ async function renderScroll(file) {
 async function main() {
   await mkdir(WORK, { recursive: true });
   log(`using ${ORIGIN}`);
+  let gate = null;
+  if (preset.gate) {
+    gate = path.join(WORK, "invitation-gate.mp4");
+    await renderGate(gate);
+  }
   const opening = await renderOpening();
   const scroll = path.join(WORK, "invitation-scroll.mp4");
   await renderScroll(scroll);
 
+  // The gate fades onto the same closed drapes the opening starts on, so a short dissolve hides the cut.
+  const lead = gate ? duration(gate) - GATE_FADE : 0;
   const d1 = duration(opening);
-  const total = d1 + duration(scroll) - CROSSFADE;
-  const musicLen = total - MUSIC_AT;
-  log(`joining: opening ${d1.toFixed(1)}s + invitation = ${total.toFixed(1)}s`);
+  const total = lead + d1 + duration(scroll) - CROSSFADE;
+  const musicAt = MUSIC_AT > 0 ? lead + MUSIC_AT : 0;
+  const musicLen = total - musicAt;
+  log(`joining: ${gate ? "gate + " : ""}opening ${d1.toFixed(1)}s + invitation = ${total.toFixed(1)}s`);
+  const clips = gate ? [gate, opening, scroll] : [opening, scroll];
+  const o = gate ? 1 : 0;
+  const m = clips.length;
+  const video = clips.map((_, i) => `[${i}:v]setsar=1,fps=${FPS}[v${i}]`);
+  if (gate) video.push(`[v0][v1]xfade=transition=fade:duration=${GATE_FADE}:offset=${lead.toFixed(3)}[vg]`);
+  video.push(
+    `[${gate ? "vg" : "v0"}][v${o + 1}]xfade=transition=fade:duration=${CROSSFADE}:offset=${(lead + d1 - CROSSFADE).toFixed(3)},fade=t=out:st=${(total - 1.2).toFixed(2)}:d=1.2[v]`,
+  );
   await run(FFMPEG, [
     "-y",
-    "-i", opening,
-    "-i", scroll,
+    ...clips.flatMap((c) => ["-i", c]),
     "-stream_loop", "-1", "-i", MUSIC,
     "-filter_complex",
     [
-      `[0:v]setsar=1,fps=${FPS}[v0]`,
-      `[1:v]setsar=1,fps=${FPS}[v1]`,
-      `[v0][v1]xfade=transition=fade:duration=${CROSSFADE}:offset=${(d1 - CROSSFADE).toFixed(3)},fade=t=out:st=${(total - 1.2).toFixed(2)}:d=1.2[v]`,
-      `[0:a]aresample=48000,apad=whole_dur=${total.toFixed(3)}[oa]`,
-      `[2:a]aresample=48000,atrim=0:${musicLen.toFixed(3)},asetpts=PTS-STARTPTS,volume=${MUSIC_VOLUME},afade=t=in:d=1.5,afade=t=out:st=${(musicLen - 2.5).toFixed(2)}:d=2.5,adelay=${Math.round(MUSIC_AT * 1000)}:all=1[m]`,
+      ...video,
+      `[${o}:a]aresample=48000,adelay=${Math.round(lead * 1000)}:all=1,apad=whole_dur=${total.toFixed(3)}[oa]`,
+      `[${m}:a]aresample=48000,atrim=0:${musicLen.toFixed(3)},asetpts=PTS-STARTPTS,volume=${MUSIC_VOLUME},afade=t=in:d=1.5,afade=t=out:st=${(musicLen - 2.5).toFixed(2)}:d=2.5,adelay=${Math.round(musicAt * 1000)}:all=1[m]`,
       `[oa][m]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[a]`,
     ].join(";"),
     "-map", "[v]", "-map", "[a]",
