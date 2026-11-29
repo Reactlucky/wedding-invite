@@ -16,6 +16,13 @@ const COACHES = ["S1", "S2", "S3", "S4", "S5", "B1", "B2", "B3"];
 const DOOR_CAR = 6; // loco, S1–S5, [B1] ← this coach's door opens
 const DOOR_X = 23 / 400; // door centre within a car
 
+declare global {
+  interface Window {
+    /** export only: slide the stopped train so the video can visit each kid */
+    __trainPan?: { set: (px: number) => void; kidStops: () => number[] };
+  }
+}
+
 export function stationTexts(data: InvitationData) {
   const [a, b] = orderedNames(data);
   const name = `${a.slice(0, 6).trim()}-${b.slice(0, 6).trim()} EXP`.toUpperCase();
@@ -63,6 +70,35 @@ export function TrainV2Opening({ data, exportMode, started, onComplete, holdAt, 
     if (!holdReleased) return;
     gsap.to(pan.current, { x: 0, duration: 0.35, ease: "power2.out", overwrite: true });
   }, [holdReleased]);
+
+  const kidsRef = useRef(data.kids);
+  useEffect(() => {
+    kidsRef.current = data.kids;
+  });
+  useEffect(() => {
+    if (!exportMode) return;
+    window.__trainPan = {
+      set: (px) => {
+        pan.current.x = px;
+      },
+      // pan that centres each kid's window, front of the train first
+      kidStops: () => {
+        const { vw, H: Hpx } = geo.current;
+        const W = Hpx * CAR_RATIO;
+        const xStop = vw / 2 - (DOOR_CAR * W + DOOR_X * W);
+        return kidsRef.current
+          .map((k) => {
+            const car = COACHES.indexOf(k.coach) + 1;
+            const cx = car * W + ((50 + k.window * 62 + 26) / 400) * W;
+            return vw / 2 - xStop - cx;
+          })
+          .sort((p, q) => q - p);
+      },
+    };
+    return () => {
+      delete window.__trainPan;
+    };
+  }, [exportMode]);
 
   const panLimits = () => {
     const { vw, H: Hpx } = geo.current;

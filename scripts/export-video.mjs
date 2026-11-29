@@ -22,7 +22,7 @@ const H = 960;
 const FPS = Number(process.env.FPS ?? 60);
 const CROSSFADE = 0.8; // softens the cut from the opening into the invitation page
 const MUSIC = path.resolve("public/wedding-music.mp3");
-const MUSIC_AT = 23.2; // TRAIN2_CUES.hero: the music comes in with the invitation
+const TOUR_AT = 19.0; // train is standing still (stops 18.0, doors open 21.8)
 const MUSIC_VOLUME = 0.7;
 const WORK = path.resolve(process.env.INVITE_DATA_DIR ?? ".data", "exports");
 const OUT = path.resolve(process.argv[2] ?? path.join(WORK, "wedding-express-portrait.mp4"));
@@ -233,30 +233,122 @@ async function renderScroll(file) {
   }
 }
 
+/**
+ * While the train stands at the platform, slide along it and pause on each kid, then return to the door.
+ * The opening video is cut at TOUR_AT and this clip goes in between.
+ */
+async function renderTour(file) {
+  const browser = await puppeteer.launch({
+    executablePath: chromePath(),
+    headless: true,
+    args: ["--no-sandbox", "--hide-scrollbars", "--mute-audio", "--ignore-gpu-blocklist", `--window-size=${W},${H}`],
+  });
+  try {
+    const page = await browser.newPage();
+    await page.setViewport({ width: W, height: H, deviceScaleFactor: 2 });
+    await page.evaluateOnNewDocument(installClock);
+    await page.goto(`${ORIGIN}/v2/train?export=1`, { waitUntil: "networkidle0", timeout: 120_000 });
+    await page.waitForFunction("window.__opening && window.__opening.ready === true && window.__trainPan", { timeout: 120_000 });
+    await page.evaluate((t) => window.__opening.seek(t), TOUR_AT);
+    const stops = await page.evaluate(() => window.__trainPan.kidStops());
+
+    const shots = [];
+    let t = 0;
+    let p = 0;
+    const hold = (d) => {
+      shots.push({ from: t, to: t + d, p0: p, p1: p });
+      t += d;
+    };
+    const glide = (target, speed, min) => {
+      const d = Math.max(min, Math.abs(target - p) / speed);
+      shots.push({ from: t, to: t + d, p0: p, p1: target });
+      t += d;
+      p = target;
+    };
+    hold(0.6);
+    stops.forEach((s, i) => {
+      glide(s, i === 0 ? 650 : 300, i === 0 ? 1.6 : 0.9);
+      hold(1.1);
+    });
+    glide(0, 450, 1.2);
+    hold(0.5);
+
+    const total = Math.round(t * FPS);
+    log(`kids tour: ${stops.length} kids, ${t.toFixed(1)}s`);
+    const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+    await page.evaluate(() => window.__clock.freeze());
+    let stdin;
+    const encoding = run(
+      FFMPEG,
+      ["-y", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "pipe:0", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(FPS), file],
+      (s) => (stdin = s),
+    );
+    for (let i = 0; i < total; i++) {
+      const time = i / FPS;
+      const shot = shots.find((s) => time < s.to) ?? shots[shots.length - 1];
+      const k = Math.min(1, (time - shot.from) / (shot.to - shot.from));
+      await page.evaluate(
+        (ms, px, at) => {
+          window.__clock.advance(ms);
+          window.__trainPan.set(px);
+          window.__opening.seek(at);
+          return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        },
+        1000 / FPS,
+        shot.p0 + (shot.p1 - shot.p0) * ease(k),
+        TOUR_AT,
+      );
+      const frame = await page.screenshot({ type: "jpeg", quality: 92, optimizeForSpeed: true });
+      if (!stdin.write(frame)) await new Promise((r) => stdin.once("drain", r));
+    }
+    stdin.end();
+    await encoding;
+  } finally {
+    await browser.close().catch(() => {});
+  }
+}
+
 async function main() {
   await mkdir(WORK, { recursive: true });
   log(`using ${ORIGIN}`);
-  const opening = await renderOpening();
+  // JOIN_ONLY=<opening.mp4> re-runs just the final join from clips already in WORK
+  const reuse = process.env.JOIN_ONLY;
+  const opening = reuse ? path.resolve(reuse) : await renderOpening();
+  const tour = path.join(WORK, "kids-tour.mp4");
   const scroll = path.join(WORK, "invitation-scroll.mp4");
-  await renderScroll(scroll);
+  if (!reuse) {
+    await renderTour(tour);
+    await renderScroll(scroll);
+  }
 
   const d1 = duration(opening);
-  const total = d1 + duration(scroll) - CROSSFADE;
-  const musicLen = total - MUSIC_AT;
-  log(`joining: opening ${d1.toFixed(1)}s + invitation = ${total.toFixed(1)}s`);
+  const dt = duration(tour);
+  const openLen = d1 + dt;
+  const total = openLen + duration(scroll) - CROSSFADE;
+  const musicLen = total - TOUR_AT;
+  log(`joining: opening ${d1.toFixed(1)}s + kids ${dt.toFixed(1)}s + invitation = ${total.toFixed(1)}s`);
   await run(FFMPEG, [
     "-y",
     "-i", opening,
+    "-i", tour,
     "-i", scroll,
     "-stream_loop", "-1", "-i", MUSIC,
     "-filter_complex",
     [
-      `[0:v]setsar=1,fps=${FPS}[v0]`,
-      `[1:v]setsar=1,fps=${FPS}[v1]`,
-      `[v0][v1]xfade=transition=fade:duration=${CROSSFADE}:offset=${(d1 - CROSSFADE).toFixed(3)},fade=t=out:st=${(total - 1.2).toFixed(2)}:d=1.2[v]`,
-      `[0:a]aresample=48000,apad=whole_dur=${total.toFixed(3)}[oa]`,
-      `[2:a]aresample=48000,atrim=0:${musicLen.toFixed(3)},asetpts=PTS-STARTPTS,volume=${MUSIC_VOLUME},afade=t=in:d=1.5,afade=t=out:st=${(musicLen - 2.5).toFixed(2)}:d=2.5,adelay=${Math.round(MUSIC_AT * 1000)}:all=1[m]`,
-      `[oa][m]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[a]`,
+      `[0:v]setsar=1,fps=${FPS},split[oa_v][ob_v]`,
+      `[oa_v]trim=0:${TOUR_AT},setpts=PTS-STARTPTS[va]`,
+      `[ob_v]trim=${TOUR_AT},setpts=PTS-STARTPTS[vb]`,
+      `[1:v]setsar=1,fps=${FPS}[vt]`,
+      `[va][vt][vb]concat=n=3:v=1:a=0,settb=1/${FPS}[v0]`,
+      `[2:v]setsar=1,fps=${FPS},settb=1/${FPS}[v1]`,
+      `[v0][v1]xfade=transition=fade:duration=${CROSSFADE}:offset=${(openLen - CROSSFADE).toFixed(3)},fade=t=out:st=${(total - 1.2).toFixed(2)}:d=1.2[v]`,
+      // opening sound, with a gap for the kids tour
+      `[0:a]aresample=48000,asplit[sa][sb]`,
+      `[sa]atrim=0:${TOUR_AT},asetpts=PTS-STARTPTS,apad=whole_dur=${total.toFixed(3)}[aa]`,
+      `[sb]atrim=${TOUR_AT},asetpts=PTS-STARTPTS,adelay=${Math.round((TOUR_AT + dt) * 1000)}:all=1,apad=whole_dur=${total.toFixed(3)}[ab]`,
+      // wedding music comes in with the kids tour and plays to the end
+      `[3:a]aresample=48000,atrim=0:${musicLen.toFixed(3)},asetpts=PTS-STARTPTS,volume=${MUSIC_VOLUME},afade=t=in:d=2,afade=t=out:st=${(musicLen - 2.5).toFixed(2)}:d=2.5,adelay=${Math.round(TOUR_AT * 1000)}:all=1[m]`,
+      `[aa][ab][m]amix=inputs=3:normalize=0:duration=first,alimiter=limit=0.95[a]`,
     ].join(";"),
     "-map", "[v]", "-map", "[a]",
     "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(FPS),
