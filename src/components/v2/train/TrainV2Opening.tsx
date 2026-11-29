@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { TRAIN2_CUES as C } from "@/lib/cues";
 import { orderedNames } from "@/lib/defaults";
 import { gsap } from "@/lib/gsap";
@@ -46,6 +46,70 @@ export function TrainV2Opening({ data, exportMode, started, onComplete, holdAt, 
   const { a, b, name, marquee: marqueeText } = stationTexts(data);
   const palette = data.theme.train2.palette;
 
+  // Once stopped, guests can swipe the train back and forth to see the kids in the windows.
+  const pan = useRef({ x: 0 });
+  const drag = useRef<{ id: number; x0: number; p0: number; moved: boolean; lastX: number; lastT: number; v: number } | null>(null);
+  const dragged = useRef(false);
+  const [held, setHeld] = useState(false);
+  const [swiped, setSwiped] = useState(false);
+  const canSwipe = held && !holdReleased && !exportMode;
+
+  const handleHold = useCallback(() => {
+    setHeld(true);
+    onHold?.();
+  }, [onHold]);
+
+  useEffect(() => {
+    if (!holdReleased) return;
+    gsap.to(pan.current, { x: 0, duration: 0.35, ease: "power2.out", overwrite: true });
+  }, [holdReleased]);
+
+  const panLimits = () => {
+    const { vw, H: Hpx } = geo.current;
+    const W = Hpx * CAR_RATIO;
+    const xStop = vw / 2 - (DOOR_CAR * W + DOOR_X * W);
+    const total = (COACHES.length + 1) * W;
+    return { min: Math.min(0, vw * 0.96 - total - xStop), max: Math.max(0, vw * 0.04 - xStop) };
+  };
+  const rubber = (p: number) => {
+    const { min, max } = panLimits();
+    if (p > max) return max + (p - max) * 0.3;
+    if (p < min) return min + (p - min) * 0.3;
+    return p;
+  };
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!canSwipe || !e.isPrimary) return;
+    gsap.killTweensOf(pan.current);
+    drag.current = { id: e.pointerId, x0: e.clientX, p0: pan.current.x, moved: false, lastX: e.clientX, lastT: e.timeStamp, v: 0 };
+  };
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.x0;
+    if (!d.moved && Math.abs(dx) > 6) {
+      d.moved = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    if (!d.moved) return;
+    const dt = Math.max(1, e.timeStamp - d.lastT);
+    d.v = (e.clientX - d.lastX) / dt;
+    d.lastX = e.clientX;
+    d.lastT = e.timeStamp;
+    pan.current.x = rubber(d.p0 + dx);
+  };
+  const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    if (!d.moved) return;
+    dragged.current = true;
+    setSwiped(true);
+    const { min, max } = panLimits();
+    const target = clamp(pan.current.x + d.v * 280, min, max);
+    gsap.to(pan.current, { x: target, duration: 0.7, ease: "power3.out", overwrite: true });
+  };
+
   useEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -64,7 +128,7 @@ export function TrainV2Opening({ data, exportMode, started, onComplete, holdAt, 
     holdAt,
     continueAt,
     holdReleased,
-    onHold,
+    onHold: handleHold,
     deps: [size, a, b, data.date, data.city, palette.secondary, palette.accent],
     build: (tl) => {
       if (!size || !root.current) return;
@@ -116,7 +180,7 @@ export function TrainV2Opening({ data, exportMode, started, onComplete, holdAt, 
       const xStop = vw / 2 - (DOOR_CAR * W + DOOR_X * W);
       const p = clamp((t - C.enter) / (C.stop - C.enter));
       const e = 1 - Math.pow(1 - p, 2.4);
-      const x = x0 + (xStop - x0) * e;
+      const x = x0 + (xStop - x0) * e + pan.current.x;
       const speed = p < 1 ? Math.pow(1 - p, 1.4) : 0;
       const bob = Math.sin(t * 19) * 0.9 * speed;
       if (strip.current) {
@@ -134,7 +198,21 @@ export function TrainV2Opening({ data, exportMode, started, onComplete, holdAt, 
   });
 
   return (
-    <div ref={root} className="absolute inset-0 overflow-hidden bg-[#f7efe2]" style={{ contain: "strict" }}>
+    <div
+      ref={root}
+      className={`absolute inset-0 overflow-hidden bg-[#f7efe2] ${canSwipe ? "cursor-grab select-none active:cursor-grabbing" : ""}`}
+      style={{ contain: "strict", touchAction: canSwipe ? "pan-y" : undefined }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onClickCapture={(e) => {
+        // a swipe is not a tap: don't board the train
+        if (!dragged.current) return;
+        dragged.current = false;
+        e.stopPropagation();
+      }}
+    >
       <div className="st-layer absolute inset-0 will-change-transform">
         <StationScene
           city={data.city || "Shaadi"}
@@ -170,6 +248,13 @@ export function TrainV2Opening({ data, exportMode, started, onComplete, holdAt, 
           }
         />
       </div>
+
+      {canSwipe && !swiped && data.kids.length > 0 && (
+        <div className="swipe-hint font-v2-sans pointer-events-none absolute left-1/2 z-10 whitespace-nowrap rounded-full bg-black/55 px-3.5 py-1.5 text-xs font-medium text-white" style={{ bottom: "max(17%, calc(env(safe-area-inset-bottom) + 8rem))" }}>
+          ← Swipe the train to see the kids →
+          <style>{`@keyframes swipe-hint{0%,100%{transform:translateX(-50%)}50%{transform:translateX(calc(-50% + 6px))}}.swipe-hint{animation:swipe-hint 1.4s ease-in-out infinite}`}</style>
+        </div>
+      )}
 
       <div className="hero-layer invisible absolute inset-0">
         <TrainV2Hero
