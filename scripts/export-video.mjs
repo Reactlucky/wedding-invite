@@ -24,7 +24,7 @@ const CROSSFADE = 0.8; // softens the cut from the opening into the invitation p
 const MUSIC = path.resolve("public/wedding-music.mp3");
 const MUSIC_AT = 23.2; // TRAIN2_CUES.hero: the music comes in with the invitation
 const MUSIC_VOLUME = 0.7;
-const WORK = path.resolve(".data/exports");
+const WORK = path.resolve(process.env.INVITE_DATA_DIR ?? ".data", "exports");
 const OUT = path.resolve(process.argv[2] ?? path.join(WORK, "wedding-express-portrait.mp4"));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

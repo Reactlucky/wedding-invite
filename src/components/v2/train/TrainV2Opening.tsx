@@ -146,17 +146,25 @@ export function TrainV2Opening({ data, exportMode, started, onComplete, holdAt, 
                 {/* headlight spill ahead of the engine */}
                 <div className="pointer-events-none absolute -left-[14%] top-[40%] h-[60%] w-[30%]" style={{ background: "radial-gradient(closest-side, rgba(255,246,205,.9), rgba(255,236,170,.35) 55%, transparent)" }} />
                 <Locomotive label={`${a} & ${b}`.toUpperCase()} className="h-full w-auto shrink-0" style={{ aspectRatio: "400 / 120" }} />
-                {COACHES.map((n, i) => (
-                  <Coach
-                    key={n}
-                    number={n}
-                    board={`${a} ♥ ${b}`.toUpperCase()}
-                    door={i === DOOR_CAR - 1}
-                    uid={`op-${n}`}
-                    className="h-full w-auto shrink-0"
-                    style={{ aspectRatio: "400 / 120" }}
-                  />
-                ))}
+                {COACHES.map((n, i) => {
+                  const kids = data.kids.filter((k) => k.coach === n);
+                  const near = i >= DOOR_CAR - 3 && i <= DOOR_CAR - 1;
+                  return (
+                    <Coach
+                      key={n}
+                      number={n}
+                      board={`${a} ♥ ${b}`.toUpperCase()}
+                      door={i === DOOR_CAR - 1}
+                      uid={`op-${n}`}
+                      kids={kids}
+                      doodles={kids.length || near ? i : undefined}
+                      chalk={i === DOOR_CAR - 1 ? `${a} weds ${b}` : undefined}
+                      plane={i === DOOR_CAR - 2}
+                      className="h-full w-auto shrink-0"
+                      style={{ aspectRatio: "400 / 120" }}
+                    />
+                  );
+                })}
               </div>
             </div>
           }

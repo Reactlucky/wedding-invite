@@ -50,6 +50,18 @@ export interface Photo {
   height?: number;
 }
 
+/** A child waving from a window of the Wedding Express. */
+export interface Passenger {
+  /** transparent cut-out, head and shoulders */
+  src: string;
+  /** coach number painted on the car, e.g. "S5" */
+  coach: string;
+  /** window along the coach, 0–4 from the left */
+  window: number;
+  /** a doodled sign next to them, e.g. "HELP!" */
+  sign?: string;
+}
+
 export interface MusicChoice {
   /** null → use the template's original generative score */
   src: string | null;
@@ -81,6 +93,8 @@ export interface InvitationData {
   rsvpBy: string;
   events: EventItem[];
   photos: Photo[];
+  /** Kids in the Wedding Express windows */
+  kids: Passenger[];
   music: MusicChoice;
   /** Per-template sound overrides keyed "<template>.<slot>", e.g. "train2.horn" or "nikah2.music". */
   sounds: Record<string, SoundChoice>;

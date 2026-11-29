@@ -42,3 +42,6 @@ next-env.d.ts
 
 # runtime data (invitation, uploads, rsvps, exports)
 /.data
+
+# kids' original photos stay private; only the cut-outs in public/kids ship
+/public/kids/raw

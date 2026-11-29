@@ -156,6 +156,26 @@ select {
 .led-marquee {
   animation: led-scroll 14s linear infinite;
 }
+/* kids bobbing in the Wedding Express windows */
+@keyframes v2-kid-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-1.6px) rotate(-2deg);
+  }
+}
+.v2-kid {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: v2-kid-bob 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .v2-kid {
+    animation: none;
+  }
+}
 @keyframes v2-train-cross {
   from {
     transform: translateX(100vw);

@@ -3,6 +3,7 @@
  * --c-accent-light = LED amber, --c-deep = dark boards, --c-base = page. */
 
 import type { CSSProperties, ReactNode } from "react";
+import type { Passenger } from "@/lib/types";
 import { Led } from "../shared/primitives";
 
 const WINDOW = "#26313c";
@@ -79,6 +80,150 @@ export function Locomotive({ label, number = "1402", className, style }: { label
   );
 }
 
+const WINDOWS = [50, 112, 174, 236, 298];
+const CHALK = { fill: "none", stroke: "#fff", strokeWidth: 1.3, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+const chalkFont: CSSProperties = { fontFamily: "var(--font-chalk), cursive" };
+
+/** doodle scale: big enough to read on a phone-sized train */
+const D = 1.45;
+
+function heart(cx: number, cy: number, size: number) {
+  const s = size * D;
+  return `M${cx} ${cy + s * 0.9}C${cx - s * 1.6} ${cy - s * 0.2} ${cx - s * 0.6} ${cy - s * 1.3} ${cx} ${cy - s * 0.35}C${cx + s * 0.6} ${cy - s * 1.3} ${cx + s * 1.6} ${cy - s * 0.2} ${cx} ${cy + s * 0.9}Z`;
+}
+
+function star(cx: number, cy: number, size: number) {
+  const r = size * D;
+  const pts = Array.from({ length: 10 }, (_, i) => {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.45 : r;
+    return `${(cx + Math.cos(a) * rr).toFixed(1)},${(cy + Math.sin(a) * rr).toFixed(1)}`;
+  });
+  return `M${pts.join("L")}Z`;
+}
+
+function Smiley({ cx, cy, r: size }: { cx: number; cy: number; r: number }) {
+  const r = size * D;
+  return (
+    <g {...CHALK}>
+      <circle cx={cx} cy={cy} r={r} />
+      <path d={`M${cx - r * 0.35} ${cy - r * 0.25}v.1M${cx + r * 0.35} ${cy - r * 0.25}v.1`} strokeWidth="1.6" />
+      <path d={`M${cx - r * 0.5} ${cy + r * 0.2}Q${cx} ${cy + r * 0.75} ${cx + r * 0.5} ${cy + r * 0.2}`} />
+    </g>
+  );
+}
+
+function StickKid({ x, y }: { x: number; y: number }) {
+  return (
+    <g {...CHALK} transform={`translate(${x} ${y}) scale(${D}) translate(${-x} ${-y})`}>
+      <circle cx={x} cy={y} r="2.4" />
+      <path d={`M${x} ${y + 2.4}v5.5M${x - 3.5} ${y + 3.5}l3.5 1.8 3.5-3.4M${x} ${y + 7.9}l-2.6 4M${x} ${y + 7.9}l2.6 4`} />
+    </g>
+  );
+}
+
+/**
+ * Chalk doodles kids scribbled on the coach: hearts, stars, smileys, and on one coach the couple's names.
+ * `variant` picks a layout so neighbouring coaches don't look stamped.
+ */
+function CoachDoodles({ variant, chalk, plane }: { variant: number; chalk?: string; plane?: boolean }) {
+  const v = chalk ? -1 : variant % 3;
+  return (
+    <g opacity=".85" aria-hidden>
+      {v === 0 && (
+        <>
+          <path d={heart(70, 72, 3)} {...CHALK} />
+          <path d={star(112, 86, 3.6)} {...CHALK} />
+          <Smiley cx={150} cy={72} r={3.6} />
+          <StickKid x={244} y={70} />
+          <path d={star(300, 73, 3)} {...CHALK} />
+          <path d={heart(340, 86, 2.6)} {...CHALK} />
+        </>
+      )}
+      {v === 1 && (
+        <>
+          <path d={star(62, 86, 3.4)} {...CHALK} />
+          <Smiley cx={128} cy={86} r={3.8} />
+          <path d={heart(168, 72, 2.8)} {...CHALK} />
+          <path d="M226 72c3-4 7 0 4 3s-7-1-3-6 10-2 9 5" {...CHALK} />
+          <path d={star(268, 85, 3.4)} {...CHALK} />
+          <Smiley cx={318} cy={73} r={3.4} />
+        </>
+      )}
+      {v === 2 && (
+        <>
+          <path d={heart(64, 73, 2.8)} {...CHALK} />
+          <path d="M96 84c3-4 7 0 4 3s-7-1-3-6 10-2 9 5" {...CHALK} />
+          <path d={star(156, 72, 3.2)} {...CHALK} />
+          <path d={heart(236, 86, 3)} {...CHALK} />
+          <StickKid x={282} y={70} />
+          <path d={star(330, 86, 2.6)} {...CHALK} />
+        </>
+      )}
+      {chalk && (
+        <>
+          <path d={heart(66, 73, 2.8)} {...CHALK} />
+          <path d={star(150, 86, 3)} {...CHALK} />
+          <path d="M96 84c3-4 7 0 4 3s-7-1-3-6 10-2 9 5" {...CHALK} />
+          <path d={star(246, 72, 2.4)} {...CHALK} />
+          <text x="270" y="92" textAnchor="middle" fontSize="13" fontWeight="700" fill="#fff" transform="rotate(-4 270 88)" style={chalkFont}>
+            {chalk}
+          </text>
+          <path d={heart(334, 76, 2.4)} {...CHALK} />
+        </>
+      )}
+      {plane && (
+        <g {...CHALK}>
+          <path d="M120 2c18-14 40 6 62-4s30-12 46-4" strokeDasharray="2.2 3" />
+          <path d="M228 -6l16 -5-6 12-3-5z M235 -4l3 4" />
+          <path d={star(98, -4, 2.4)} />
+        </g>
+      )}
+    </g>
+  );
+}
+
+/**
+ * A child leaning out of a window: head and hands over the frame, body behind the sill.
+ * Under the destination board (`tucked`) they stay inside the frame so the board stays readable.
+ */
+function WindowKid({ x, kid, uid, delay, tucked }: { x: number; kid: Passenger; uid: string; delay: number; tucked: boolean }) {
+  return (
+    <g>
+      <defs>
+        <clipPath id={uid}>
+          <rect x={x + 1} y="34" width="50" height="30" rx="6" />
+          {!tucked && <rect x={x - 4} y="15" width="60" height="23" />}
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${uid})`}>
+        <g className="v2-kid" style={{ animationDelay: `${-delay}s` }}>
+          {tucked ? (
+            <image href={kid.src} x={x} y="33" width="52" height="33" preserveAspectRatio="xMidYMax meet" />
+          ) : (
+            <image href={kid.src} x={x - 6} y="16" width="64" height="50" preserveAspectRatio="xMidYMax meet" />
+          )}
+        </g>
+      </g>
+      {/* sill in front of the child */}
+      <path d={`M${x} 50V57Q${x} 64 ${x + 7} 64H${x + 45}Q${x + 52} 64 ${x + 52} 57V50`} fill="none" stroke="#e9e2d2" strokeWidth="2" />
+      <rect x={x - 2} y="62.5" width="56" height="3.5" rx="1.5" fill="#e9e2d2" />
+    </g>
+  );
+}
+
+/** Chalk sign written on the glass of a window, e.g. "HELP!". */
+function WindowSign({ x, text }: { x: number; text: string }) {
+  return (
+    <g aria-hidden>
+      <text x={x + 26} y="54" textAnchor="middle" fontSize="13" fontWeight="700" fill="#fff" transform={`rotate(-7 ${x + 26} 50)`} style={chalkFont}>
+        {text}
+      </text>
+      <path d={`M${x + 6} 58c10 2 30 2 40-1`} {...CHALK} strokeWidth="0.9" opacity=".8" />
+    </g>
+  );
+}
+
 /** Passenger coach. `door` adds the openable glowing door on the left end. */
 export function Coach({
   number,
@@ -87,6 +232,10 @@ export function Coach({
   className,
   style,
   uid = "c",
+  kids = [],
+  doodles,
+  chalk,
+  plane = false,
 }: {
   number: string;
   board: string;
@@ -94,8 +243,18 @@ export function Coach({
   className?: string;
   style?: CSSProperties;
   uid?: string;
+  /** kids waving from this coach's windows */
+  kids?: Passenger[];
+  /** chalk doodle layout (none when omitted) */
+  doodles?: number;
+  /** handwritten line among the doodles, e.g. "Tofik weds Sana" */
+  chalk?: string;
+  /** paper plane flying over the roof */
+  plane?: boolean;
 }) {
   const dark = "color-mix(in oklab, var(--c-secondary) 78%, black)";
+  const seated = new Map(kids.map((k) => [k.window, k]));
+  const signs = new Map(kids.filter((k) => k.sign && !seated.has(k.window + 1)).map((k) => [k.window + 1, k.sign!]));
   return (
     <svg viewBox="0 0 400 120" className={className} style={style} aria-hidden overflow="visible">
       <defs>
@@ -128,16 +287,26 @@ export function Coach({
           <rect x={x} y="26" width="26" height="64" rx="1.5" fill="none" stroke={dark} strokeWidth="1.5" />
         </g>
       ))}
+      {doodles != null && <CoachDoodles variant={doodles} chalk={chalk} plane={plane} />}
       {/* windows with bars */}
-      {[50, 112, 174, 236, 298].map((x) => (
-        <g key={x}>
-          <rect x={x} y="34" width="52" height="30" rx="7" fill={WINDOW} stroke="#e9e2d2" strokeWidth="2" />
-          {[41, 47, 53, 59].map((y) => (
-            <line key={y} x1={x + 4} x2={x + 48} y1={y} y2={y} stroke="#cfd5da" strokeWidth="1.3" opacity=".75" />
-          ))}
-          <path d={`M${x + 8} 36 L${x + 20} 62`} stroke="#fff" strokeOpacity=".12" strokeWidth="5" />
-        </g>
-      ))}
+      {WINDOWS.map((x, i) => {
+        const kid = seated.get(i);
+        return (
+          <g key={x}>
+            <rect x={x} y="34" width="52" height="30" rx="7" fill={WINDOW} stroke="#e9e2d2" strokeWidth="2" />
+            {!kid &&
+              [41, 47, 53, 59].map((y) => <line key={y} x1={x + 4} x2={x + 48} y1={y} y2={y} stroke="#cfd5da" strokeWidth="1.3" opacity=".75" />)}
+            {!kid && <path d={`M${x + 8} 36 L${x + 20} 62`} stroke="#fff" strokeOpacity=".12" strokeWidth="5" />}
+            {signs.has(i) && <WindowSign x={x} text={signs.get(i)!} />}
+          </g>
+        );
+      })}
+      {WINDOWS.map((x, i) => {
+        const kid = seated.get(i);
+        return kid ? (
+          <WindowKid key={x} x={x} kid={kid} uid={`${uid}-kid${i}`} tucked={x >= 226 - 40} delay={(i * 0.37 + number.charCodeAt(1) * 0.21) % 1.6} />
+        ) : null;
+      })}
       {/* number + destination board */}
       <rect x="340" y="23" width="20" height="9" rx="1.5" fill="#fff" />
       <text x="350" y="30" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#2b2a29" style={{ fontFamily: "var(--font-outfit)" }}>

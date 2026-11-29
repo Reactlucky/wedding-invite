@@ -59,6 +59,13 @@ export const DEFAULT_INVITATION: InvitationData = {
     { id: "diary-5", src: "/diary/bicycle.png", width: 430, height: 384 },
     { id: "diary-6", src: "/diary/henna.png", width: 666, height: 760 },
   ],
+  kids: [
+    { src: "/kids/kid-1.png", coach: "S5", window: 1 },
+    { src: "/kids/kid-3.png", coach: "S5", window: 4 },
+    { src: "/kids/kid-4.png", coach: "B1", window: 0 },
+    { src: "/kids/kid-2.png", coach: "B1", window: 1 },
+    { src: "/kids/kid-5.png", coach: "S4", window: 1, sign: "HELP!" },
+  ],
   music: { src: null, volume: 0.7 },
   sounds: {
     "train2.announce": { src: "/announcement.mp3", name: "Announcement" },
@@ -82,6 +89,7 @@ export function normalizeInvitation(input: Partial<InvitationData> | null | unde
     ...input,
     events: Array.isArray(input.events) ? input.events : d.events,
     photos: Array.isArray(input.photos) ? input.photos : d.photos,
+    kids: Array.isArray(input.kids) ? input.kids : d.kids,
     music: { ...d.music, ...(input.music ?? {}) },
     sounds: input.sounds && typeof input.sounds === "object" ? input.sounds : {},
     theme: Object.fromEntries(
