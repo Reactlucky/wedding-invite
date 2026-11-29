@@ -61,7 +61,6 @@ export const DEFAULT_INVITATION: InvitationData = {
   ],
   kids: [
     { src: "/kids/kid-1.png", coach: "S5", window: 1 },
-    { src: "/kids/kid-3.png", coach: "S5", window: 4 },
     { src: "/kids/kid-4.png", coach: "B1", window: 0 },
     { src: "/kids/kid-2.png", coach: "B1", window: 1 },
     { src: "/kids/kid-5.png", coach: "S4", window: 1, sign: "HELP!" },
