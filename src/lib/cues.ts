@@ -65,9 +65,27 @@ export const NIKAH2_CUES = {
   duration: 14,
 } as const;
 
+export const ARCH_CUES = {
+  chime: 0.2,
+  drapes: 0.5,
+  drapesEnd: 2.7,
+  card: 1.3,
+  flora: 2.3,
+  calligraphy: 3.3,
+  blessing: 3.9,
+  name1: 4.7,
+  name2: 6.0,
+  date: 7.3,
+  closing: 8.3,
+  couple: 8.9,
+  cue: 10.4,
+  duration: 11.5,
+} as const;
+
 export const OPENING_DURATION = {
   nikah: NIKAH_CUES.duration,
   train: TRAIN_CUES.duration,
   nikah2: NIKAH2_CUES.duration,
   train2: TRAIN2_CUES.duration,
+  arch: ARCH_CUES.duration,
 } as const;

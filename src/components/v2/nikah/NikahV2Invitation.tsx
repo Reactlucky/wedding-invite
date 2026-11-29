@@ -1,9 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { nikah2Copy } from "@/lib/copy";
 import { orderedNames } from "@/lib/defaults";
 import { formatDayMonth, formatLongDate, formatTime, mapsDirectionsUrl, mapsEmbedUrl, parseLocal } from "@/lib/format";
 import { gsap, useGSAP } from "@/lib/gsap";
+import { confettiColors } from "@/lib/themes";
 import type { InvitationData, Photo } from "@/lib/types";
 import { Lightbox } from "../../shared/Gallery";
 import type { InvitationProps } from "../../shared/InvitationExperience";
@@ -24,14 +26,16 @@ function ArchPhoto({ photo, label, onOpen, className = "" }: { photo?: Photo; la
       onClick={onOpen}
       aria-label={photo ? `Open photo ${label}` : label}
       className={`relative overflow-hidden ${ARCH} rounded-b-md border-[5px] shadow-[0_16px_30px_-16px_rgba(0,0,0,.5)] ${className}`}
-      style={{ borderColor: "#efe2cb", outline: "2px solid var(--c-accent)", outlineOffset: "-9px" }}
+      style={{ borderColor: "var(--c-stone)", outline: "2px solid var(--c-accent)", outlineOffset: "-9px" }}
     >
       {photo ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={photo.src} alt={photo.caption || label} loading="lazy" decoding="async" className="h-full w-full object-cover" />
       ) : (
         <span className="grid h-full w-full place-items-center" style={{ background: "linear-gradient(170deg, color-mix(in oklab, var(--c-secondary) 70%, white), var(--c-secondary))" }}>
-          <span className="font-v2-serif text-4xl text-[#fff8e7]">{label}</span>
+          <span className="font-v2-serif text-4xl" style={{ color: "var(--c-on-secondary)" }}>
+            {label}
+          </span>
         </span>
       )}
     </button>
@@ -39,6 +43,7 @@ function ArchPhoto({ photo, label, onOpen, className = "" }: { photo?: Photo; la
 }
 
 function Countdown({ data }: { data: InvitationData }) {
+  const t = nikah2Copy(data);
   const date = parseLocal(data.date);
   const cd = useCountdown(date);
   const d = formatDayMonth(date);
@@ -52,13 +57,15 @@ function Countdown({ data }: { data: InvitationData }) {
         <div className={`pointer-events-none absolute inset-2 ${ARCH} rounded-b-2xl border`} style={{ borderColor: "color-mix(in oklab, var(--c-accent) 50%, transparent)" }} />
         <FlatLantern className="mx-auto -mt-6 mb-2 h-14 w-7" />
         <p className="font-v2-sans text-[10px] tracking-[0.35em] uppercase" style={{ color: "var(--c-accent-light)" }}>
-          Counting the days to Qubool
+          {t("countdownLabel")}
         </p>
-        <p className="font-v2-serif mt-2 text-xl text-[#fff8e7]">
+        <p className="font-v2-serif mt-2 text-xl" style={{ color: "var(--c-on-secondary)" }}>
           {d.weekday}, {d.day} {d.month} {d.year}
         </p>
         {cd?.done ? (
-          <p className="font-v2-serif mt-6 text-3xl text-[#fff8e7]">Alhamdulillah, the day is here</p>
+          <p className="font-v2-serif mt-6 text-3xl" style={{ color: "var(--c-on-secondary)" }}>
+            {t("countdownDone")}
+          </p>
         ) : (
           <div className="mt-6 grid grid-cols-4 gap-2" role="timer">
             {cd &&
@@ -86,13 +93,14 @@ function Countdown({ data }: { data: InvitationData }) {
 
 function Schedule({ data }: { data: InvitationData }) {
   const [current, setCurrent] = useState(0);
+  const t = nikah2Copy(data);
   return (
     <section className="v2-tt relative px-4 pb-20 pt-10 sm:px-8">
-      <V2Title eyebrow="The celebrations" title="Wedding Schedule" />
+      <V2Title eyebrow={t("scheduleEyebrow")} title={t("scheduleTitle")} />
       <div className="sticky top-3 z-20 mt-6 flex justify-center">
         <span className="font-v2-sans flex items-center gap-2 rounded-full px-4 py-2 text-[11px] text-white shadow-lg" style={{ background: "var(--c-deep)" }}>
           <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: "var(--c-accent-light)" }} />
-          Up next ·<span className="font-semibold" style={{ color: "var(--c-accent-light)" }}>{data.events[current]?.title}</span>
+          {t("upNext")} ·<span className="font-semibold" style={{ color: "var(--c-accent-light)" }}>{data.events[current]?.title}</span>
         </span>
       </div>
       <div className="relative mx-auto mt-8 max-w-xl pl-14">
@@ -117,7 +125,9 @@ function Schedule({ data }: { data: InvitationData }) {
                   <p className="font-v2-serif text-xs font-semibold tracking-[0.3em]" style={{ color: "var(--c-accent-light)" }}>
                     {["I", "II", "III", "IV", "V", "VI", "VII", "VIII"][i] ?? i + 1}
                   </p>
-                  <p className="font-v2-serif text-[clamp(20px,6vw,28px)] text-[#fff8e7]">{ev.title}</p>
+                  <p className="font-v2-serif text-[clamp(20px,6vw,28px)]" style={{ color: "var(--c-on-secondary)" }}>
+                    {ev.title}
+                  </p>
                   <p className="font-v2-sans text-[11px] text-white/75">{formatLongDate(when)}</p>
                 </div>
                 <dl data-reveal className="font-v2-sans mt-4 grid gap-2.5 text-sm">
@@ -147,7 +157,7 @@ function Schedule({ data }: { data: InvitationData }) {
                   className="font-v2-sans mt-3 inline-block text-xs font-semibold underline underline-offset-4"
                   style={{ color: "var(--c-secondary)" }}
                 >
-                  Directions →
+                  {t("eventDirections")}
                 </a>
               </article>
             );
@@ -164,13 +174,14 @@ function ArcadeGallery({ data }: { data: InvitationData }) {
   const photos = data.photos;
   const slots = Math.max(5, photos.length);
   const marks = ["♥", "✿", "☾", "✦", "❀"];
+  const t = nikah2Copy(data);
   return (
     <section className="relative py-20">
-      <V2Title eyebrow="Moments we cherish" title="Through the Arches" />
+      <V2Title eyebrow={t("galleryEyebrow")} title={t("galleryTitle")} />
       <div
         data-reveal
         className="no-scrollbar mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto px-[10vw] pb-6 pt-4"
-        style={{ background: "linear-gradient(to bottom, transparent 0 18%, #efe2cb 18% 100%)" }}
+        style={{ background: "linear-gradient(to bottom, transparent 0 18%, var(--c-stone) 18% 100%)" }}
       >
         {Array.from({ length: slots }, (_, i) => (
           <div key={i} className="snap-center">
@@ -180,7 +191,7 @@ function ArcadeGallery({ data }: { data: InvitationData }) {
       </div>
       <div className="h-1.5" style={{ background: "var(--c-accent)" }} />
       <p className="font-v2-sans mt-4 text-center text-[10px] tracking-[0.3em] uppercase opacity-60">
-        {photos.length ? "Swipe through the arches →" : "Add photos in the editor to fill these arches"}
+        {photos.length ? t("gallerySwipe") : "Add photos in the editor to fill these arches"}
       </p>
       {open !== null && photos[open] && (
         <Lightbox index={open} count={photos.length} onIndex={setOpen} onClose={() => setOpen(null)}>
@@ -195,7 +206,12 @@ function ArcadeGallery({ data }: { data: InvitationData }) {
 export function NikahV2Invitation({ data }: InvitationProps) {
   const root = useRef<HTMLDivElement>(null);
   const [a, b] = orderedNames(data);
+  const t = nikah2Copy(data);
   const p = data.theme.nikah2.palette;
+  const bride = { name: data.bride, family: data.brideFamily, photo: data.portraits.bride };
+  const groom = { name: data.groom, family: data.groomFamily, photo: data.portraits.groom };
+  // without uploaded portraits, the first two photos stand in, in name order
+  const couple = (data.nameOrder === "groom-first" ? [groom, bride] : [bride, groom]).map((c, i) => ({ ...c, photo: c.photo ?? data.photos[i] }));
   useReveal(root, [data.events.length, data.photos.length]);
 
   useGSAP(
@@ -220,29 +236,27 @@ export function NikahV2Invitation({ data }: InvitationProps) {
           data={data}
           cue={
             <a href="#couple" className="h-cue absolute bottom-[3.5%] left-1/2 -translate-x-1/2 rounded-full bg-white px-4 py-1.5 text-xs font-medium shadow-md">
-              Scroll to enter ↓
+              {t("scrollCue")}
             </a>
           }
         />
-        <ConfettiLoop colors={["#e8516f", "#f4a6b8", "#c2185b", p.accent, "#ffffff"]} count={60} />
+        <ConfettiLoop colors={confettiColors(p)} count={60} />
       </section>
 
       {/* COUPLE */}
       <section id="couple" className="px-4 pb-16 pt-20 text-center">
-        <V2Title eyebrow="The bride & the groom" title="Two souls, one path" />
-        <div data-reveal className="mx-auto mt-10 flex max-w-md justify-center gap-4 rounded-t-2xl px-4 pb-0 pt-5" style={{ background: "#efe2cb" }}>
-          <ArchPhoto photo={data.photos[0]} label={a.charAt(0)} className="aspect-[3/4] w-1/2" />
-          <ArchPhoto photo={data.photos[1]} label={b.charAt(0)} className="aspect-[3/4] w-1/2" />
+        <V2Title eyebrow={t("coupleEyebrow")} title={t("coupleTitle")} />
+        <div data-reveal className="mx-auto mt-10 flex max-w-md justify-center gap-4 rounded-t-2xl px-4 pb-0 pt-5" style={{ background: "var(--c-stone)" }}>
+          {couple.map((c, i) => (
+            <ArchPhoto key={i} photo={c.photo} label={c.name.charAt(0)} className="aspect-[3/4] w-1/2" />
+          ))}
         </div>
         <div className="mx-auto h-1.5 max-w-md" style={{ background: "var(--c-accent)" }} />
         <div className="mx-auto mt-6 grid max-w-md grid-cols-2 gap-4">
-          {[
-            [data.bride, data.brideFamily],
-            [data.groom, data.groomFamily],
-          ].map(([n, f]) => (
-            <div key={n} data-reveal>
-              <p className="font-v2-serif text-2xl">{n}</p>
-              <p className="mt-1 text-xs opacity-60">{f}</p>
+          {couple.map((c, i) => (
+            <div key={i} data-reveal>
+              <p className="font-v2-serif text-2xl">{c.name}</p>
+              <p className="mt-1 text-xs opacity-60">{c.family}</p>
             </div>
           ))}
         </div>
@@ -252,7 +266,7 @@ export function NikahV2Invitation({ data }: InvitationProps) {
 
       {/* STORY */}
       <section className="v2-route px-6 py-16">
-        <V2Title eyebrow="How it was written" title="Our Story" />
+        <V2Title eyebrow={t("storyEyebrow")} title={t("storyTitle")} />
         <div data-reveal className="relative mx-auto mt-10 max-w-md">
           <div className="relative mx-3 h-7">
             <div className="absolute inset-x-0 top-1/2 border-t-2 border-dotted" style={{ borderColor: "var(--c-accent)" }} />
@@ -263,7 +277,7 @@ export function NikahV2Invitation({ data }: InvitationProps) {
             </svg>
           </div>
           <div className="mt-3 flex justify-between text-[9px] font-semibold tracking-[0.2em] uppercase opacity-60">
-            <span>Where it began</span>
+            <span>{t("storyStart")}</span>
             <span>{data.city}</span>
           </div>
         </div>
@@ -280,9 +294,9 @@ export function NikahV2Invitation({ data }: InvitationProps) {
 
       {/* VENUE */}
       <section className="px-4 py-20 text-center">
-        <V2Title eyebrow="Where we gather" title="The Venue" />
+        <V2Title eyebrow={t("venueEyebrow")} title={t("venueTitle")} />
         <div data-reveal className="mt-8">
-          <Plaque top="Destination" main={<span className="text-[clamp(20px,6vw,32px)]">{data.venue}</span>} />
+          <Plaque top={t("venuePlaque")} main={<span className="text-[clamp(20px,6vw,32px)]">{data.venue}</span>} />
           <p className="mt-3 text-sm opacity-70">{data.address}</p>
         </div>
         <a
@@ -293,21 +307,21 @@ export function NikahV2Invitation({ data }: InvitationProps) {
           className="mt-6 inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[11px] font-semibold tracking-[0.2em] text-white uppercase"
           style={{ background: "var(--c-deep)" }}
         >
-          ➤ Get directions
+          ➤ {t("directions")}
         </a>
-        <div data-reveal="zoom" className={`mx-auto mt-8 max-w-xl overflow-hidden ${ARCH} rounded-b-2xl border-4 shadow-lg`} style={{ borderColor: "#efe2cb" }}>
+        <div data-reveal="zoom" className={`mx-auto mt-8 max-w-xl overflow-hidden ${ARCH} rounded-b-2xl border-4 shadow-lg`} style={{ borderColor: "var(--c-stone)" }}>
           <iframe title={`Map of ${data.venue}`} src={mapsEmbedUrl(place)} className="h-80 w-full" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
         </div>
       </section>
 
       {data.hashtag && (
         <section className="px-4 py-14 text-center">
-          <Eyebrow>Share the moments</Eyebrow>
+          <Eyebrow>{t("hashtagEyebrow")}</Eyebrow>
           <p data-reveal className="font-v2-serif mt-3 text-[clamp(26px,8vw,44px)]">
             {data.hashtag}
           </p>
           <p data-reveal className="mx-auto mt-2 max-w-xs text-sm opacity-60">
-            Tag your photos and duas so we can treasure them forever.
+            {t("hashtagNote")}
           </p>
           <HashtagCopy tag={data.hashtag} buttonClass="mt-5 rounded-md px-5 py-2.5 text-[11px] font-semibold tracking-[0.2em] text-white uppercase bg-[var(--c-secondary)]" />
         </section>
@@ -317,12 +331,12 @@ export function NikahV2Invitation({ data }: InvitationProps) {
         <RsvpStepper
           events={data.events}
           rsvpBy={data.rsvpBy}
-          eyebrow="Kindly respond"
-          title="Will you join us?"
+          eyebrow={t("rsvpEyebrow")}
+          title={t("rsvpTitle")}
           stepLabels={["Events", "Details", "Duas"]}
-          thanksTitle="JazakAllah khair!"
-          thanksYes="Your reply is received. We look forward to celebrating with you, in sha Allah."
-          thanksNo="You will be missed. Please keep us in your duas."
+          thanksTitle={t("thanksTitle")}
+          thanksYes={t("thanksYes")}
+          thanksNo={t("thanksNo")}
         />
       </section>
 
@@ -336,11 +350,11 @@ export function NikahV2Invitation({ data }: InvitationProps) {
           ))}
         </div>
         <p className="font-arabic mt-6 text-3xl" style={{ color: "var(--c-secondary)" }} dir="rtl" lang="ar">
-          جَزَاكُمُ ٱللَّٰهُ خَيْرًا
+          {t("footerArabic")}
         </p>
-        <p className="font-v2-serif mt-2 text-xl italic">Your presence and prayers are our greatest gift</p>
+        <p className="font-v2-serif mt-2 text-xl italic">{t("footerLine")}</p>
         <p className="mt-2 text-[10px] tracking-[0.3em] uppercase opacity-60">
-          With love, {a} &amp; {b}
+          {t("footerSign")} {a} &amp; {b}
         </p>
         <Skyline className="mt-8 h-32 w-full" />
       </footer>

@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { nikah2Copy } from "@/lib/copy";
 import { NIKAH2_CUES as C } from "@/lib/cues";
 import { gsap } from "@/lib/gsap";
 import { clamp } from "@/lib/random";
+import { SCENE_DEFAULTS, confettiColors } from "@/lib/themes";
 import type { InvitationData } from "@/lib/types";
 import { useCinematicTimeline, type OpeningProps } from "../../shared/useCinematicTimeline";
 import { ConfettiField } from "../shared/confetti";
@@ -16,15 +18,14 @@ const BAY_RATIO = 200 / 300;
 const GATE_RATIO = 320 / 420;
 const GATE_SCALE = 1.4; // gate height relative to a bay
 
-export function Banner() {
+export function Banner({ data }: { data: InvitationData }) {
+  const t = nikah2Copy(data);
   return (
     <div className="cy-banner" style={{ color: "var(--c-ink)" }}>
       <p className="font-arabic text-[clamp(22px,6.6vw,36px)] leading-snug" style={{ color: "var(--c-secondary)" }} dir="rtl" lang="ar">
-        بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+        {t("bismillah")}
       </p>
-      <p className="font-v2-sans mx-auto mt-1 max-w-[32ch] text-[clamp(11px,3.1vw,14px)] leading-relaxed opacity-70">
-        In the name of Allah, the Most Gracious, the Most Merciful
-      </p>
+      <p className="font-v2-sans mx-auto mt-1 max-w-[32ch] text-[clamp(11px,3.1vw,14px)] leading-relaxed opacity-70">{t("bismillahMeaning")}</p>
     </div>
   );
 }
@@ -61,6 +62,8 @@ export function NikahV2Opening({ data, exportMode, started, onComplete }: Openin
   const geo = useRef({ vw: 390, Hb: 240 });
   const [size, setSize] = useState("");
   const palette = data.theme.nikah2.palette;
+  const confettiKey = [...confettiColors(palette), palette.bloomAlt ?? SCENE_DEFAULTS.bloomAlt].join(",");
+  const t = nikah2Copy(data);
 
   useEffect(() => {
     const el = root.current;
@@ -75,7 +78,7 @@ export function NikahV2Opening({ data, exportMode, started, onComplete }: Openin
     exportMode,
     started,
     onComplete,
-    deps: [size, data.bride, data.groom, data.nameOrder, data.date, palette.secondary, palette.accent],
+    deps: [size, data.bride, data.groom, data.nameOrder, data.date, palette.secondary, palette.accent, confettiKey],
     build: (tl) => {
       if (!size || !root.current) return;
       const vw = root.current.clientWidth;
@@ -83,7 +86,7 @@ export function NikahV2Opening({ data, exportMode, started, onComplete }: Openin
       const Hb = Math.min(vh * 0.38, vw * 0.62);
       geo.current = { vw, Hb };
       if (confettiCanvas.current) {
-        confetti.current = new ConfettiField(confettiCanvas.current, ["#e8516f", "#f4a6b8", "#c2185b", palette.accent, "#ffffff", "#f6a21a"], vw < 640 ? 120 : 190, 44);
+        confetti.current = new ConfettiField(confettiCanvas.current, confettiKey.split(","), vw < 640 ? 120 : 190, 44);
       }
       fx.current = { confetti: 0 };
 
@@ -141,14 +144,14 @@ export function NikahV2Opening({ data, exportMode, started, onComplete }: Openin
   return (
     <div ref={root} className="absolute inset-0 overflow-hidden" style={{ contain: "strict", background: "var(--c-base)" }}>
       <div className="cy-layer absolute inset-0 will-change-transform">
-        <CourtyardScene banner={<Banner />} arcade={<Arcade stripRef={strip} />} />
+        <CourtyardScene banner={<Banner data={data} />} arcade={<Arcade stripRef={strip} />} />
       </div>
       <div className="hero-layer invisible absolute inset-0">
         <NikahV2Hero
           data={data}
           cue={
             <div className="h-cue font-v2-sans absolute bottom-[3.5%] left-1/2 -translate-x-1/2 rounded-full bg-white px-4 py-1.5 text-xs font-medium shadow-md" style={{ color: "var(--c-ink)" }}>
-              Scroll to enter ↓
+              {t("scrollCue")}
             </div>
           }
         />
@@ -156,7 +159,10 @@ export function NikahV2Opening({ data, exportMode, started, onComplete }: Openin
       </div>
       <div
         className="flood pointer-events-none absolute h-[260vmax] w-[260vmax] rounded-full"
-        style={{ background: "radial-gradient(circle, #fffef6 0%, #fff4d6 30%, #ffe2a8 55%, rgba(255,214,150,0) 70%)" }}
+        style={{
+          background:
+            "radial-gradient(circle, color-mix(in oklab, var(--c-glow) 5%, white) 0%, color-mix(in oklab, var(--c-glow) 45%, white) 30%, var(--c-glow) 55%, transparent 70%)",
+        }}
       />
     </div>
   );

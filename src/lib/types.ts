@@ -1,6 +1,6 @@
-export type TemplateId = "nikah" | "train" | "nikah2" | "train2";
+export type TemplateId = "nikah" | "train" | "nikah2" | "train2" | "arch";
 
-export const TEMPLATES: TemplateId[] = ["nikah", "train", "nikah2", "train2"];
+export const TEMPLATES: TemplateId[] = ["nikah", "train", "nikah2", "train2", "arch"];
 
 /** Public route + label for each template (v1 routes are unchanged). */
 export const TEMPLATE_INFO: Record<TemplateId, { route: string; label: string }> = {
@@ -8,6 +8,7 @@ export const TEMPLATE_INFO: Record<TemplateId, { route: string; label: string }>
   train: { route: "/train", label: "Train" },
   nikah2: { route: "/v2/nikah", label: "Nikah v2" },
   train2: { route: "/v2/train", label: "Train v2" },
+  arch: { route: "/v2/arch", label: "Nikah Arch" },
 };
 
 export interface Palette {
@@ -23,11 +24,33 @@ export interface Palette {
   ink: string;
   /** secondary surface colour (door wood, train livery) */
   secondary: string;
+  /** Illustrated-scene colours (Nikah v2). Missing keys fall back to SCENE_DEFAULTS. */
+  stone?: string;
+  stoneDark?: string;
+  stoneShade?: string;
+  /** text on secondary surfaces (plaque, schedule cards) */
+  onSecondary?: string;
+  /** warm light: lantern glow, door light, the flood into the hero */
+  glow?: string;
+  skyline?: string;
+  skylineFar?: string;
+  bloom?: string;
+  bloomAlt?: string;
+  bloomDeep?: string;
+  leaf?: string;
+  /** three celebration colours; accent and white are always added */
+  confetti?: [string, string, string];
+  /** invitation card surface (Nikah Arch) */
+  card?: string;
+  /** curtain fabric (Nikah Arch) */
+  drape?: string;
 }
 
 export interface ThemeChoice {
   preset: string;
   palette: Palette;
+  /** artwork set for templates that ship more than one (Nikah Arch: "maroon" | "blush") */
+  variant?: string;
 }
 
 export interface EventItem {
@@ -40,6 +63,8 @@ export interface EventItem {
   venue: string;
   address: string;
   note?: string;
+  /** Illustration shown at the top of the event's day card */
+  image?: string;
 }
 
 export interface Photo {
@@ -81,9 +106,13 @@ export interface InvitationData {
   rsvpBy: string;
   events: EventItem[];
   photos: Photo[];
+  /** Couple portraits; when missing, templates use the first two photos. */
+  portraits: { bride?: Photo; groom?: Photo };
   music: MusicChoice;
   /** Per-template sound overrides keyed "<template>.<slot>", e.g. "train2.horn" or "nikah2.music". */
   sounds: Record<string, SoundChoice>;
+  /** Per-template wording overrides keyed "<template>.<key>", e.g. "nikah2.plaqueTitle". Empty means default. */
+  copy: Record<string, string>;
   theme: Record<TemplateId, ThemeChoice>;
   updatedAt: number;
 }

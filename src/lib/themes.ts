@@ -4,6 +4,7 @@ export interface ThemePreset {
   id: string;
   name: string;
   palette: Palette;
+  variant?: string;
 }
 
 export const THEME_PRESETS: Record<TemplateId, ThemePreset[]> = {
@@ -130,9 +131,67 @@ export const THEME_PRESETS: Record<TemplateId, ThemePreset[]> = {
       palette: { deep: "#0f3338", base: "#eff3ef", accent: "#c49a45", accentLight: "#e6c27c", ink: "#22343a", secondary: "#1d5f6b" },
     },
   ],
+  // painted arch card; base = page, card = card surface, secondary = names & headings
+  arch: [
+    {
+      id: "maroon",
+      name: "Maroon & Gold",
+      variant: "maroon",
+      palette: { deep: "#4a0c17", base: "#ebe3d7", accent: "#c4a05a", accentLight: "#e6cf98", ink: "#4b2a2e", secondary: "#7a1626", card: "#f7f0e5", drape: "#6e1422" },
+    },
+    {
+      id: "blush",
+      name: "Blush & Gold",
+      variant: "blush",
+      palette: { deep: "#5c2a36", base: "#f2dcd6", accent: "#c6a062", accentLight: "#e9d2a0", ink: "#5a3a40", secondary: "#9a4a5e", card: "#faeee9", drape: "#efc9c6" },
+    },
+  ],
 };
 
+export type SceneKey =
+  | "stone"
+  | "stoneDark"
+  | "stoneShade"
+  | "onSecondary"
+  | "glow"
+  | "skyline"
+  | "skylineFar"
+  | "bloom"
+  | "bloomAlt"
+  | "bloomDeep"
+  | "leaf"
+  | "card"
+  | "drape";
+
+/** The Nikah v2 illustration colours as originally drawn. */
+export const SCENE_DEFAULTS: Record<SceneKey, string> = {
+  stone: "#efe2cb",
+  stoneDark: "#dcc7a5",
+  stoneShade: "#cdb48d",
+  onSecondary: "#fff8e7",
+  glow: "#ffe2a8",
+  skyline: "#d3ad7f",
+  skylineFar: "#e2c49c",
+  bloom: "#f2c230",
+  bloomAlt: "#f6a21a",
+  bloomDeep: "#e8512c",
+  leaf: "#5d8a32",
+  card: "#f7f0e5",
+  drape: "#6e1422",
+};
+
+export const CONFETTI_DEFAULT: [string, string, string] = ["#e8516f", "#f4a6b8", "#c2185b"];
+
+export function confettiColors(p: Palette): string[] {
+  return [...(p.confetti ?? CONFETTI_DEFAULT), p.accent, "#ffffff"];
+}
+
+const cssVar = (key: string) => `--c-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+
 export function paletteToCss(p: Palette): React.CSSProperties {
+  const scene = Object.fromEntries(
+    (Object.keys(SCENE_DEFAULTS) as SceneKey[]).map((k) => [cssVar(k), p[k] ?? SCENE_DEFAULTS[k]]),
+  );
   return {
     ["--c-deep" as string]: p.deep,
     ["--c-base" as string]: p.base,
@@ -140,5 +199,6 @@ export function paletteToCss(p: Palette): React.CSSProperties {
     ["--c-accent-light" as string]: p.accentLight,
     ["--c-ink" as string]: p.ink,
     ["--c-secondary" as string]: p.secondary,
+    ...scene,
   };
 }

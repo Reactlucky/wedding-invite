@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
       // ?export=1 is how the MP4 exporter loads a template
       { source: "/v2/nikah", missing: [{ type: "query", key: "export" }], destination: "/", permanent: false },
       { source: "/v2/train", missing: [{ type: "query", key: "export" }], destination: "/", permanent: false },
+      { source: "/v2/arch", missing: [{ type: "query", key: "export" }], destination: "/", permanent: false },
       { source: "/editor", destination: "/", permanent: false },
     ];
   },

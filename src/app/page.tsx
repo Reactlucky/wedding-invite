@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
-import { V2Fonts } from "@/components/v2/V2Fonts";
-import { NikahV2Experience } from "@/components/v2/nikah/NikahV2Experience";
+import { ArchExperience } from "@/components/arch/ArchExperience";
+import { ArchFonts } from "@/components/arch/ArchFonts";
 
 export const metadata: Metadata = {
-  title: "Nikah Invitation",
-  description: "With the blessings of Allah, you are invited to our Nikah.",
+  title: "Mubbasira & Burhan · Nikaah",
+  description: "With the blessings of Allah, you are invited to the Nikaah of Mubbasira and Burhan.",
 };
 
 export default function Home() {
   return (
-    <V2Fonts>
-      <NikahV2Experience />
-    </V2Fonts>
+    <ArchFonts>
+      <ArchExperience />
+    </ArchFonts>
   );
 }

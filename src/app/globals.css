@@ -156,6 +156,73 @@ select {
 .led-marquee {
   animation: led-scroll 14s linear infinite;
 }
+/* ---------------------------------------------------------- nikah arch */
+.font-arch-script {
+  font-family: var(--font-pinyon), var(--font-vibes), cursive;
+  font-weight: 400;
+}
+.font-arch-callig {
+  font-family: var(--font-ruqaa), var(--font-amiri), serif;
+}
+/* shared v2 widgets (RSVP form) pick up the template's type */
+.arch-theme .font-v2-serif,
+.arch-theme .font-v2-sans {
+  font-family: var(--font-cormorant), Georgia, serif;
+}
+/* the card scales with its stage: --u is 1% of the stage, capped by height */
+.arch-stage {
+  container-type: size;
+}
+.arch-u {
+  --u: min(1cqw, 0.42cqh);
+}
+.arch-drape {
+  background:
+    linear-gradient(to bottom, color-mix(in oklab, var(--c-drape) 70%, black) 0%, transparent 12%, transparent 80%, color-mix(in oklab, var(--c-drape) 85%, black) 100%),
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--c-drape) 78%, black) 0,
+      var(--c-drape) 1.6rem,
+      color-mix(in oklab, var(--c-drape) 82%, white) 2.6rem,
+      var(--c-drape) 3.6rem,
+      color-mix(in oklab, var(--c-drape) 78%, black) 5.2rem
+    );
+}
+
+/* resting curtain positions; the opening animates from closed to these */
+.a-drapes-gathered .drape-l,
+.a-drapes-gathered .drape-r {
+  transform: scaleX(0.12);
+}
+.a-drapes-away .drape-l {
+  transform: translateX(-102%);
+}
+.a-drapes-away .drape-r {
+  transform: translateX(102%);
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+/* keep in sync with ARCH_WIDE in components/arch/art.tsx */
+.arch-wide {
+  display: none;
+}
+@media (min-aspect-ratio: 4/5) {
+  .arch-wide {
+    display: block;
+  }
+  .arch-narrow {
+    display: none;
+  }
+  .a-drapes.a-drapes-away .drape-l,
+  .a-drapes.a-drapes-away .drape-r {
+    transform: scaleX(0.12);
+  }
+}
+
 @keyframes v2-train-cross {
   from {
     transform: translateX(100vw);

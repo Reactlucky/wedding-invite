@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { TEMPLATE_COPY } from "@/lib/copy";
 import { normalizeInvitation } from "@/lib/defaults";
 import { compressImage } from "@/lib/image";
 import { uid } from "@/lib/random";
 import { broadcast, editorHeaders } from "@/lib/sync";
 import { SOUND_SLOTS } from "@/lib/sounds";
-import { THEME_PRESETS } from "@/lib/themes";
-import { TEMPLATES, TEMPLATE_INFO, type EventItem, type InvitationData, type Palette, type Rsvp, type TemplateId } from "@/lib/types";
+import { CONFETTI_DEFAULT, SCENE_DEFAULTS, THEME_PRESETS, type SceneKey } from "@/lib/themes";
+import { TEMPLATES, TEMPLATE_INFO, type EventItem, type InvitationData, type Palette, type Photo, type Rsvp, type TemplateId } from "@/lib/types";
 import { Area, Field, Panel, Segmented, Text, inputCls } from "./fields";
 
 type SaveState = "idle" | "dirty" | "saving" | "saved" | "error";
@@ -27,6 +28,38 @@ const PALETTE_KEYS: [keyof Palette, string][] = [
   ["accentLight", "Highlight"],
   ["ink", "Text"],
 ];
+
+/** Extra illustration colours per template, shown under "Scene colours". */
+const SCENE_KEYS: Partial<Record<TemplateId, [SceneKey, string][]>> = {
+  nikah2: [
+    ["stone", "Stone"],
+    ["stoneDark", "Stone · dark"],
+    ["stoneShade", "Stone · shade"],
+    ["onSecondary", "Text on plaques"],
+    ["glow", "Lantern glow"],
+    ["skyline", "Skyline"],
+    ["skylineFar", "Skyline · far"],
+    ["bloom", "Garland flower"],
+    ["bloomAlt", "Garland flower 2"],
+    ["bloomDeep", "Garland strand"],
+    ["leaf", "Garland leaf"],
+  ],
+  arch: [
+    ["card", "Card"],
+    ["drape", "Drapes"],
+  ],
+};
+
+/** Templates with confetti in their hero. */
+const CONFETTI_TEMPLATES: TemplateId[] = ["nikah2"];
+
+/** Artwork sets for templates that ship more than one. */
+const VARIANTS: Partial<Record<TemplateId, [string, string][]>> = {
+  arch: [
+    ["maroon", "Maroon: standing couple, leaves, lanterns"],
+    ["blush", "Blush: couple in white, blossoms, drapes"],
+  ],
+};
 
 async function authedFetch(input: string, init: RequestInit = {}): Promise<Response> {
   let res = await fetch(input, { ...init, headers: { ...(init.headers ?? {}), ...editorHeaders() } });
@@ -54,7 +87,7 @@ async function upload(file: Blob, name: string): Promise<{ src: string; name: st
 export function Editor() {
   const [data, setData] = useState<InvitationData | null>(null);
   const [save, setSave] = useState<SaveState>("idle");
-  const [template, setTemplate] = useState<TemplateId>("nikah");
+  const [template, setTemplate] = useState<TemplateId>("arch");
   const [device, setDevice] = useState<Device>("mobile");
   const [mobileTab, setMobileTab] = useState<"edit" | "preview">("edit");
   const [frameKey, setFrameKey] = useState(0);
@@ -180,6 +213,7 @@ export function Editor() {
                 ]}
               />
             </Field>
+            <PortraitsEditor data={data} update={update} />
           </Panel>
 
           <Panel title="Wedding date & location" icon="📍">
@@ -210,6 +244,12 @@ export function Editor() {
           <Panel title={`Sounds · ${TEMPLATE_INFO[template].label}`} icon="🔔">
             <TemplateSoundsEditor key={template} data={data} template={template} update={update} />
           </Panel>
+
+          {TEMPLATE_COPY[template] && (
+            <Panel title={`Wording · ${TEMPLATE_INFO[template].label}`} icon="✍️">
+              <CopyEditor key={template} data={data} template={template} update={update} />
+            </Panel>
+          )}
 
           <Panel title={`Colour theme · ${TEMPLATE_INFO[template].label}`} icon="🎨">
             <ThemeEditor data={data} template={template} update={update} />
@@ -420,6 +460,95 @@ function PhotosEditor({ data, update }: { data: InvitationData; update: (fn: (d:
   );
 }
 
+/* --------------------------------------------------------------- portraits */
+
+function PortraitsEditor({ data, update }: { data: InvitationData; update: (fn: (d: InvitationData) => InvitationData) => void }) {
+  const [busy, setBusy] = useState<"bride" | "groom" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const setPortrait = (who: "bride" | "groom", photo: Photo | undefined) => update((d) => ({ ...d, portraits: { ...d.portraits, [who]: photo } }));
+
+  async function onFile(who: "bride" | "groom", file?: File) {
+    if (!file) return;
+    setBusy(who);
+    setError(null);
+    try {
+      const { blob, width, height } = await compressImage(file);
+      const { src } = await upload(blob, `portrait.${blob.type === "image/webp" ? "webp" : "jpg"}`);
+      setPortrait(who, { id: uid("pt"), src, width, height, caption: who === "bride" ? data.bride : data.groom });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed");
+    }
+    setBusy(null);
+  }
+
+  return (
+    <Field label="Portraits" hint="Shown in the couple section. Without them, the first two photos are used.">
+      <div className="grid grid-cols-2 gap-3">
+        {(["bride", "groom"] as const).map((who) => {
+          const photo = data.portraits[who];
+          return (
+            <div key={who} className="grid gap-1.5">
+              <label className="relative grid aspect-[3/4] cursor-pointer place-items-center overflow-hidden rounded-xl border border-dashed border-white/20 text-center text-xs text-white/60 hover:border-amber-300/60">
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    onFile(who, e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+                {photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={photo.src} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                ) : (
+                  <span>{busy === who ? "Uploading…" : `Add ${who === "bride" ? data.bride || "bride" : data.groom || "groom"}'s portrait`}</span>
+                )}
+              </label>
+              {photo && (
+                <button type="button" onClick={() => setPortrait(who, undefined)} className="text-left text-xs text-red-300">
+                  Remove
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {error && <span className="text-xs text-red-300">{error}</span>}
+    </Field>
+  );
+}
+
+/* ------------------------------------------------------------------ wording */
+
+function CopyEditor({ data, template, update }: { data: InvitationData; template: TemplateId; update: (fn: (d: InvitationData) => InvitationData) => void }) {
+  const entries = Object.entries(TEMPLATE_COPY[template] ?? {});
+  const setCopy = (key: string, value: string) =>
+    update((d) => {
+      const copy = { ...d.copy };
+      if (value) copy[`${template}.${key}`] = value;
+      else delete copy[`${template}.${key}`];
+      return { ...d, copy };
+    });
+  return (
+    <div className="grid gap-3">
+      <p className="text-xs leading-relaxed text-white/50">Leave a field empty to keep the original wording shown in grey.</p>
+      {entries.map(([key, entry]) => {
+        const value = data.copy[`${template}.${key}`] ?? "";
+        return (
+          <Field key={key} label={entry.label}>
+            {entry.long ? (
+              <textarea value={value} rows={3} placeholder={entry.value} onChange={(e) => setCopy(key, e.target.value)} className={inputCls} dir={entry.arabic ? "rtl" : undefined} />
+            ) : (
+              <input value={value} placeholder={entry.value} onChange={(e) => setCopy(key, e.target.value)} className={inputCls} dir={entry.arabic ? "rtl" : undefined} />
+            )}
+          </Field>
+        );
+      })}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------- music */
 
 function MusicEditor({ data, update }: { data: InvitationData; update: (fn: (d: InvitationData) => InvitationData) => void }) {
@@ -624,7 +753,10 @@ function TemplateSoundsEditor({ data, template, update }: { data: InvitationData
 
 function ThemeEditor({ data, template, update }: { data: InvitationData; template: TemplateId; update: (fn: (d: InvitationData) => InvitationData) => void }) {
   const current = data.theme[template];
-  const setTheme = (preset: string, palette: Palette) => update((d) => ({ ...d, theme: { ...d.theme, [template]: { preset, palette } } }));
+  const setTheme = (preset: string, palette: Palette, variant = current.variant) =>
+    update((d) => ({ ...d, theme: { ...d.theme, [template]: { preset, palette, variant } } }));
+  const sceneKeys = SCENE_KEYS[template] ?? [];
+  const variants = VARIANTS[template];
   return (
     <div className="grid gap-4">
       <div className="grid grid-cols-2 gap-2">
@@ -632,7 +764,7 @@ function ThemeEditor({ data, template, update }: { data: InvitationData; templat
           <button
             key={p.id}
             type="button"
-            onClick={() => setTheme(p.id, p.palette)}
+            onClick={() => setTheme(p.id, p.palette, p.variant ?? current.variant)}
             className={`rounded-xl border p-3 text-left transition ${current.preset === p.id ? "border-amber-300" : "border-white/10 hover:border-white/30"}`}
             style={{ background: `linear-gradient(135deg, ${p.palette.deep}, ${p.palette.base})` }}
           >
@@ -660,6 +792,58 @@ function ThemeEditor({ data, template, update }: { data: InvitationData; templat
           </label>
         ))}
       </div>
+      {variants && (
+        <Field label="Artwork">
+          <div className="grid gap-2">
+            {variants.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTheme(current.preset, current.palette, id)}
+                className={`rounded-lg border px-3 py-2 text-left text-xs transition ${(current.variant ?? variants[0][0]) === id ? "border-amber-300 text-white" : "border-white/10 text-white/70 hover:border-white/30"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </Field>
+      )}
+      {sceneKeys.length > 0 && (
+        <>
+          <p className="text-[11px] font-medium tracking-wide text-white/60 uppercase">Scene colours</p>
+          <div className="grid grid-cols-2 gap-3">
+            {sceneKeys.map(([key, label]) => (
+              <label key={key} className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[.03] p-2">
+                <input
+                  type="color"
+                  value={current.palette[key] ?? SCENE_DEFAULTS[key]}
+                  onChange={(e) => setTheme("custom", { ...current.palette, [key]: e.target.value })}
+                  className="h-8 w-8 cursor-pointer rounded border-0 bg-transparent"
+                />
+                <span className="text-xs text-white/70">{label}</span>
+              </label>
+            ))}
+            {(CONFETTI_TEMPLATES.includes(template) ? [0, 1, 2] : []).map((i) => {
+              const confetti = current.palette.confetti ?? CONFETTI_DEFAULT;
+              return (
+                <label key={`confetti-${i}`} className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[.03] p-2">
+                  <input
+                    type="color"
+                    value={confetti[i]}
+                    onChange={(e) => {
+                      const next = [...confetti] as [string, string, string];
+                      next[i] = e.target.value;
+                      setTheme("custom", { ...current.palette, confetti: next });
+                    }}
+                    className="h-8 w-8 cursor-pointer rounded border-0 bg-transparent"
+                  />
+                  <span className="text-xs text-white/70">Confetti {i + 1}</span>
+                </label>
+              );
+            })}
+          </div>
+        </>
+      )}
       <p className="text-xs text-white/40">Switch templates at the top to theme each one separately.</p>
     </div>
   );

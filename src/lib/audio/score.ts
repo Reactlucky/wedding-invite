@@ -7,7 +7,7 @@
  *   - bed: a seamlessly looping music bed (LOOP_SECONDS long)
  *   - sfx: sound design locked to the opening's cue sheet
  */
-import { NIKAH2_CUES, NIKAH_CUES, TRAIN2_CUES, TRAIN_CUES } from "../cues";
+import { ARCH_CUES, NIKAH2_CUES, NIKAH_CUES, TRAIN2_CUES, TRAIN_CUES } from "../cues";
 import { mulberry32 } from "../random";
 import type { TemplateId } from "../types";
 
@@ -672,15 +672,41 @@ function nikah2Sfx(): StereoBuffer {
   return buf;
 }
 
+function archSfx(): StereoBuffer {
+  const C = ARCH_CUES;
+  const buf = alloc(C.duration + 4);
+  const rng = mulberry32(97);
+  noise(buf, 0, C.duration, 0.03, 0, rng, { attack: 1.5, release: 2, lpFrom: 600 });
+  [79, 83, 86, 91].forEach((m, i) =>
+    tone(buf, C.chime + i * 0.14, mtof(m), 2.4, 0.045, -0.4 + i * 0.25, { attack: 0.003, release: 1.2, decay: 1.5, harmonics: [1, 0, 0.3] }),
+  );
+  // silk drawn aside, left and right
+  noise(buf, C.drapes, C.drapesEnd - C.drapes, 0.11, -0.5, rng, { attack: 0.3, release: 1, lpFrom: 900, lpTo: 3200, hp: 300 });
+  noise(buf, C.drapes + 0.05, C.drapesEnd - C.drapes, 0.11, 0.5, rng, { attack: 0.3, release: 1, lpFrom: 900, lpTo: 3200, hp: 300 });
+  // warm swell as the card rises
+  [50, 57, 62, 65].forEach((m, i) => pad(buf, C.card, mtof(m), 3.2, 0.035, -0.3 + i * 0.2, 1400));
+  // harp-like run under each name
+  [C.name1, C.name2].forEach((t0, n) =>
+    [0, 4, 7, 12, 16, 19].forEach((s, i) => pluck(buf, t0 + i * 0.11, mtof(62 + n * 5 + s), 1.8, 0.09, -0.4 + i * 0.16, rng, 0.6)),
+  );
+  // a single bell on the date, a resolved chord as the couple arrives
+  tone(buf, C.date, mtof(86), 3, 0.06, 0.15, { attack: 0.003, release: 1.4, decay: 1.1, harmonics: [1, 0, 0.4] });
+  [62, 66, 69, 74].forEach((m, i) => tone(buf, C.couple + i * 0.08, mtof(m + 12), 2.6, 0.03, -0.3 + i * 0.2, { attack: 0.004, release: 1.2, decay: 1.3 }));
+  reverb(buf, 0.42, 1.2);
+  softClip(buf);
+  return buf;
+}
+
 /* --------------------------------------------------------------------- api */
 
 const cache = new Map<string, StereoBuffer>();
-const BEDS: Record<TemplateId, () => StereoBuffer> = { nikah: nikahBed, train: trainBed, nikah2: nikah2Bed, train2: train2Bed };
+const BEDS: Record<TemplateId, () => StereoBuffer> = { nikah: nikahBed, train: trainBed, nikah2: nikah2Bed, train2: train2Bed, arch: nikah2Bed };
 const SFX: Record<TemplateId, (omit: string[]) => StereoBuffer> = {
   nikah: nikahSfx,
   train: trainSfx,
   nikah2: nikah2Sfx,
   train2: train2Sfx,
+  arch: archSfx,
 };
 
 export function renderBed(template: TemplateId): StereoBuffer {
