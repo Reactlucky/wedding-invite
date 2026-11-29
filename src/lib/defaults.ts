@@ -24,13 +24,14 @@ export const DEFAULT_INVITATION: InvitationData = {
   ],
   photos: [],
   portraits: {
-    bride: { id: "portrait-bride", src: "/arch/portrait-bride.webp", width: 480, height: 640 },
-    groom: { id: "portrait-groom", src: "/arch/portrait-groom.webp", width: 480, height: 640 },
+    bride: { id: "portrait-bride", src: "/arch/portrait-bride.webp?v=2", width: 480, height: 640 },
+    groom: { id: "portrait-groom", src: "/arch/portrait-groom.webp?v=2", width: 480, height: 640 },
   },
   music: { src: null, volume: 0.7 },
   sounds: {
     "train2.announce": { src: "/announcement.mp3", name: "Announcement" },
     "train2.music": { src: "/wedding-music.mp3", name: "Wedding music" },
+    "arch.music": { src: "/arch/ranjha-flute.mp3", name: "Ranjha (flute cover)" },
   },
   copy: {},
   theme: {

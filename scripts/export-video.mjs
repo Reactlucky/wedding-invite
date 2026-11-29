@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Renders the Wedding Express as one portrait MP4: the train opening (with the
- * horn, chime and announcement), then a slow scroll through the invitation with
- * the wedding music.
+ * Renders the home-page invitation as one portrait MP4: the opening with its
+ * sound design, then a slow scroll through the invitation with the music.
  *
  * Local only. Needs Chrome, ffmpeg and a running production server:
  *   npm run build && npx next start -p 3100
- *   npm run export:video            # writes .data/exports/wedding-express-portrait.mp4
+ *   npm run export:video                      # arch → .data/exports/nikah-arch-portrait.mp4
+ *   TEMPLATE=train2 npm run export:video      # when the Wedding Express is the home page
  */
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -21,11 +21,20 @@ const W = 540;
 const H = 960;
 const FPS = Number(process.env.FPS ?? 60);
 const CROSSFADE = 0.8; // softens the cut from the opening into the invitation page
-const MUSIC = path.resolve("public/wedding-music.mp3");
-const MUSIC_AT = 23.2; // TRAIN2_CUES.hero: the music comes in with the invitation
 const MUSIC_VOLUME = 0.7;
+const PRESETS = {
+  // TRAIN2_CUES.hero: the music comes in with the invitation
+  train2: { music: "public/wedding-music.mp3", musicAt: 23.2, out: "wedding-express-portrait.mp4" },
+  // The flute plays from the first frame, unbroken across the cut into the invitation
+  arch: { music: "public/arch/ranjha-flute.mp3", musicAt: 0, out: "nikah-arch-portrait.mp4" },
+};
+const TEMPLATE = process.env.TEMPLATE ?? "arch";
+const preset = PRESETS[TEMPLATE];
+if (!preset) throw new Error(`Unknown TEMPLATE "${TEMPLATE}". Use one of: ${Object.keys(PRESETS).join(", ")}`);
+const MUSIC = path.resolve(preset.music);
+const MUSIC_AT = preset.musicAt;
 const WORK = path.resolve(".data/exports");
-const OUT = path.resolve(process.argv[2] ?? path.join(WORK, "wedding-express-portrait.mp4"));
+const OUT = path.resolve(process.argv[2] ?? path.join(WORK, preset.out));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log("[video]", ...a);
@@ -63,7 +72,8 @@ async function renderOpening() {
   const res = await fetch(`${ORIGIN}/api/export`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ template: "train2", format: "portrait", fps: FPS }),
+    // With music from 0 this script owns the whole soundtrack, so the opening brings only its effects.
+    body: JSON.stringify({ template: TEMPLATE, format: "portrait", fps: FPS, music: MUSIC_AT > 0 }),
   });
   if (!res.ok) throw new Error(`Export request failed: ${res.status} ${await res.text()}`);
   const { id } = await res.json();
@@ -77,7 +87,7 @@ async function renderOpening() {
       log(`opening ${job.status} ${pct}%`);
       last = pct;
     }
-    if (job.status === "done") return path.join(WORK, id, "train2-opening-portrait.mp4");
+    if (job.status === "done") return path.join(WORK, id, `${TEMPLATE}-opening-portrait.mp4`);
   }
 }
 
@@ -159,6 +169,12 @@ async function renderScroll(file) {
           h: el.offsetHeight,
           hero: el.classList.contains("hero-wrap"),
           diary: !!el.querySelector(".no-scrollbar"),
+          heart: (() => {
+            const c = el.querySelector('canvas[role="button"]');
+            if (!c) return null;
+            const r = c.getBoundingClientRect();
+            return r.top + window.scrollY + r.height / 2;
+          })(),
         }));
       return { max: document.documentElement.scrollHeight - window.innerHeight, blocks };
     });
@@ -185,7 +201,12 @@ async function renderScroll(file) {
       if (b.hero) continue;
       glide(b.top - 16);
       if (b.diary) hold(7, { diary: true });
-      else hold(b.h > H * 0.9 ? 1.4 : 2.4);
+      else if (b.heart != null) {
+        glide(b.heart - H / 2);
+        hold(0.6);
+        hold(2.6, { scratch: true });
+        hold(2.4);
+      } else hold(b.h > H * 0.9 ? 1.4 : 2.4);
       if (b.h > H) glide(b.top + b.h - H, 170);
     }
     glide(layout.max);
@@ -208,19 +229,35 @@ async function renderScroll(file) {
       const k = Math.min(1, (time - shot.from) / (shot.to - shot.from));
       const yy = shot.y0 + (shot.y1 - shot.y0) * ease(k);
       const xx = shot.diary ? ease(Math.min(1, Math.max(0, (k - 0.1) / 0.8))) : null;
+      const sk = shot.scratch ? k : null;
       await page.evaluate(
-        (ms, top, x) => {
+        (ms, top, x, s) => {
           window.__clock.advance(ms);
           window.scrollTo(0, top);
           if (x != null) {
-            const s = document.querySelector(".no-scrollbar");
-            if (s) s.scrollLeft = x * (s.scrollWidth - s.clientWidth);
+            const el = document.querySelector(".no-scrollbar");
+            if (el) el.scrollLeft = x * (el.scrollWidth - el.clientWidth);
+          }
+          // A finger zig-zagging across the foil heart, row by row
+          const c = s != null && document.querySelector('canvas[role="button"]');
+          if (c) {
+            const ROWS = 7;
+            const u = Math.min(s * ROWS, ROWS - 1e-6);
+            const row = Math.floor(u);
+            const f = u - row;
+            const r = c.getBoundingClientRect();
+            const px = r.left + r.width * (0.06 + 0.88 * (row % 2 ? 1 - f : f));
+            const py = r.top + r.height * (0.08 + (0.84 * (row + 0.5)) / ROWS);
+            const type = window.__scratching ? (s >= 1 ? "pointerup" : "pointermove") : "pointerdown";
+            window.__scratching = type !== "pointerup";
+            c.dispatchEvent(new PointerEvent(type, { clientX: px, clientY: py, pointerId: 1, bubbles: true }));
           }
           return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         },
         1000 / FPS,
         yy,
         xx,
+        sk,
       );
       const frame = await page.screenshot({ type: "jpeg", quality: 92, optimizeForSpeed: true });
       if (!stdin.write(frame)) await new Promise((r) => stdin.once("drain", r));

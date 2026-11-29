@@ -23,6 +23,8 @@ export interface ExportJob {
   template: TemplateId;
   format: ExportFormat;
   fps: number;
+  /** false: sound effects only, for callers that lay their own music over a longer cut */
+  music: boolean;
   status: "queued" | "rendering" | "encoding" | "done" | "error";
   /** 0..1 */
   progress: number;
@@ -56,8 +58,8 @@ function chromePath(): string {
   return found;
 }
 
-export function startExport(origin: string, template: TemplateId, format: ExportFormat, fps = 30): ExportJob {
-  const job: ExportJob = { id: randomUUID(), template, format, fps, status: "queued", progress: 0, createdAt: Date.now() };
+export function startExport(origin: string, template: TemplateId, format: ExportFormat, fps = 30, music = true): ExportJob {
+  const job: ExportJob = { id: randomUUID(), template, format, fps, music, status: "queued", progress: 0, createdAt: Date.now() };
   jobs.set(job.id, job);
   pruneJobs();
   // One export at a time: headless WebGL rendering is CPU-heavy.
@@ -115,15 +117,19 @@ async function run(job: ExportJob, origin: string) {
     const invitation = await getInvitation();
     const sounds = resolveSounds(invitation, job.template);
     const mediaPath = (src: string | null | undefined) => {
-      if (!src?.startsWith("/api/media/")) return null;
-      const f = path.join(UPLOAD_DIR, path.basename(src));
+      if (!src) return null;
+      const clean = src.split("?")[0];
+      const f = clean.startsWith("/api/media/")
+        ? path.join(UPLOAD_DIR, path.basename(clean))
+        : path.join(/* turbopackIgnore: true */ process.cwd(), "public", path.normalize(clean).replace(/^(\.\.[/\\])+/, ""));
       return existsSync(f) ? f : null;
     };
-    const musicFile = mediaPath(sounds.music.src);
+    const musicFile = job.music ? mediaPath(sounds.music.src) : null;
     const samples = sounds.samples.map((s) => ({ ...s, file: mediaPath(s.src) })).filter((s) => s.file);
     const omit = samples.map((s) => s.key);
     const wavPath = path.join(workDir, "audio.wav");
-    await writeFile(wavPath, encodeWav(renderOpeningMix(job.template, duration, !musicFile && sounds.bed, sounds.music.volume, omit)));
+    const bed = job.music && !musicFile && sounds.bed;
+    await writeFile(wavPath, encodeWav(renderOpeningMix(job.template, duration, bed, sounds.music.volume, omit)));
 
     const out = path.join(workDir, `${job.template}-opening-${job.format}.mp4`);
     const args = ["-y", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "pipe:0", "-i", wavPath];
