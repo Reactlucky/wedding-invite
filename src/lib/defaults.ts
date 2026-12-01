@@ -23,10 +23,7 @@ export const DEFAULT_INVITATION: InvitationData = {
     { id: "reception", title: "Reception", date: "2027-01-10", time: "19:00", venue: "Sahil Park", address: "Viramgam", note: "From 7 PM onwards" },
   ],
   photos: [],
-  portraits: {
-    bride: { id: "portrait-bride", src: "/arch/portrait-bride.webp?v=2", width: 480, height: 640 },
-    groom: { id: "portrait-groom", src: "/arch/portrait-groom.webp?v=2", width: 480, height: 640 },
-  },
+  portraits: {},
   music: { src: null, volume: 0.7 },
   sounds: {
     "train2.announce": { src: "/announcement.mp3", name: "Announcement" },

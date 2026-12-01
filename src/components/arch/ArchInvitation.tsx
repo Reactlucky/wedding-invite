@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import { archCopy } from "@/lib/copy";
 import { orderedNames } from "@/lib/defaults";
 import {
@@ -10,7 +10,7 @@ import {
   parseLocal,
 } from "@/lib/format";
 import { gsap, useGSAP } from "@/lib/gsap";
-import type { InvitationData, Photo } from "@/lib/types";
+import type { InvitationData } from "@/lib/types";
 import { Lightbox } from "../shared/Gallery";
 import type { InvitationProps } from "../shared/InvitationExperience";
 import { RsvpStepper } from "../v2/shared/RsvpStepper";
@@ -50,40 +50,6 @@ function Section({
     <section id={id} className={`mx-auto max-w-xl px-6 py-14 ${className}`}>
       {children}
     </section>
-  );
-}
-
-function Portrait({ photo, name }: { photo?: Photo; name: string }) {
-  return (
-    <div
-      className={`relative aspect-[3/4] overflow-hidden ${ARCH_TOP} border`}
-      style={{
-        borderColor: "var(--c-accent)",
-        background: "var(--c-card)",
-        outline:
-          "1px solid color-mix(in oklab, var(--c-accent) 60%, transparent)",
-        outlineOffset: "-8px",
-      }}
-    >
-      {photo ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={photo.src}
-          alt={name}
-          loading="lazy"
-          decoding="async"
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <span
-          className="font-arch-script grid h-full w-full place-items-center text-[72px]"
-          style={{ color: "var(--c-secondary)" }}
-          aria-hidden
-        >
-          {name.charAt(0)}
-        </span>
-      )}
-    </div>
   );
 }
 
@@ -315,13 +281,11 @@ export function ArchInvitation({ data }: InvitationProps) {
     name: data.bride,
     family: data.brideFamily,
     prefix: t("daughterOf"),
-    photo: data.portraits.bride,
   };
   const groom = {
     name: data.groom,
     family: data.groomFamily,
     prefix: t("sonOf"),
-    photo: data.portraits.groom,
   };
   const couple =
     data.nameOrder === "groom-first" ? [groom, bride] : [bride, groom];
@@ -364,24 +328,34 @@ export function ArchInvitation({ data }: InvitationProps) {
 
       <Section id="couple">
         <Title>{t("coupleTitle")}</Title>
-        <div className="mt-10 grid grid-cols-2 gap-5">
-          {couple.map((c) => (
-            <div key={c.name} className="text-center">
-              <Portrait photo={c.photo} name={c.name} />
-              <p
-                className="font-arch-script mt-4 text-[clamp(34px,9vw,44px)] leading-tight"
-                style={{ color: "var(--c-secondary)" }}
-              >
-                {c.name}
-              </p>
-              {c.family && (
-                <p className="mt-1 text-[16px] leading-snug">
-                  <span className="italic opacity-70">{c.prefix}</span>
-                  <br />
-                  {c.family}
-                </p>
+        <div className="mt-8 grid grid-cols-[1fr_auto_1fr] items-start gap-3">
+          {couple.map((c, i) => (
+            <Fragment key={c.name}>
+              {i === 1 && (
+                <span
+                  className="font-arch-script pt-1 text-[clamp(28px,7vw,36px)] leading-tight"
+                  style={{ color: "var(--c-accent)" }}
+                  aria-hidden
+                >
+                  &amp;
+                </span>
               )}
-            </div>
+              <div className="text-center">
+                <p
+                  className="font-arch-script text-[clamp(34px,9vw,44px)] leading-tight"
+                  style={{ color: "var(--c-secondary)" }}
+                >
+                  {c.name}
+                </p>
+                {c.family && (
+                  <p className="mt-1 text-[16px] leading-snug">
+                    <span className="italic opacity-70">{c.prefix}</span>
+                    <br />
+                    {c.family}
+                  </p>
+                )}
+              </div>
+            </Fragment>
           ))}
         </div>
         <div className="mt-10 text-center">
